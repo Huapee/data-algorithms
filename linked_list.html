@@ -1,0 +1,945 @@
+<title>Linked Lists, Link by Link</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+
+<style>
+/* ---------- tokens: light is the base, both dark states re-declare ---------- */
+:root {
+  --bg:        #EDF0EE;
+  --surface:   #FAFBF9;
+  --surface-2: #E2E8E5;
+  --ink:       #12201E;
+  --muted:     #576B67;
+  --line:      #C8D3CF;
+  --line-soft: #DDE4E1;
+  --accent:    #0B6E6A;
+  --accent-2:  #D3E7E4;
+  --hot:       #B4400C;
+  --hot-2:     #F5DFD2;
+  --ok:        #2E6B4F;
+  --ok-2:      #D7E8DE;
+  --code-bg:   #F3F6F4;
+  --shadow:    0 1px 2px rgba(18,32,30,.06), 0 8px 24px rgba(18,32,30,.05);
+
+  --sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --serif: "Fraunces", ui-serif, Georgia, "Times New Roman", serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg:        #0B1413;
+    --surface:   #111D1B;
+    --surface-2: #182724;
+    --ink:       #E5ECE9;
+    --muted:     #93A6A1;
+    --line:      #27403B;
+    --line-soft: #1C2E2B;
+    --accent:    #56D3C6;
+    --accent-2:  #10332F;
+    --hot:       #F09760;
+    --hot-2:     #38231A;
+    --ok:        #6FCB9B;
+    --ok-2:      #13301F;
+    --code-bg:   #0E1A18;
+    --shadow:    0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.28);
+  }
+}
+:root[data-theme="dark"] {
+  --bg:        #0B1413;
+  --surface:   #111D1B;
+  --surface-2: #182724;
+  --ink:       #E5ECE9;
+  --muted:     #93A6A1;
+  --line:      #27403B;
+  --line-soft: #1C2E2B;
+  --accent:    #56D3C6;
+  --accent-2:  #10332F;
+  --hot:       #F09760;
+  --hot-2:     #38231A;
+  --ok:        #6FCB9B;
+  --ok-2:      #13301F;
+  --code-bg:   #0E1A18;
+  --shadow:    0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.28);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 17px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+
+/* ---------- shell ---------- */
+.shell {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 24px 96px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 48px;
+}
+@media (min-width: 1060px) {
+  .shell { grid-template-columns: 200px minmax(0, 70ch); justify-content: center; align-items: start; }
+}
+
+/* ---------- masthead ---------- */
+.masthead { grid-column: 1 / -1; padding: 72px 0 40px; border-bottom: 1px solid var(--line); }
+.eyebrow {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin: 0 0 18px;
+}
+.masthead h1 {
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: clamp(46px, 8vw, 88px);
+  line-height: .95;
+  letter-spacing: -.02em;
+  margin: 0;
+  text-wrap: balance;
+}
+.masthead h1 em { font-style: italic; color: var(--accent); }
+.standfirst {
+  font-size: 20px;
+  line-height: 1.5;
+  color: var(--muted);
+  max-width: 54ch;
+  margin: 24px 0 0;
+}
+.meta {
+  display: flex; flex-wrap: wrap; gap: 10px;
+  margin: 28px 0 0;
+  font-family: var(--mono); font-size: 12px;
+}
+.meta span, .meta a {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 12px;
+  color: var(--muted);
+  text-decoration: none;
+}
+.meta a:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ---------- section rail ---------- */
+.rail { display: none; }
+@media (min-width: 1060px) {
+  .rail {
+    display: block;
+    position: sticky; top: 32px;
+    font-family: var(--mono); font-size: 12.5px;
+    padding-top: 8px;
+  }
+  .rail ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+  .rail a {
+    color: var(--muted); text-decoration: none;
+    display: grid; grid-template-columns: 22px 1fr; gap: 6px;
+    border-left: 2px solid transparent; padding-left: 10px; margin-left: -12px;
+  }
+  .rail a:hover { color: var(--ink); border-left-color: var(--accent); }
+  .rail a b { color: var(--accent); font-weight: 500; }
+}
+
+/* ---------- article ---------- */
+article { display: grid; gap: 56px; padding-top: 56px; min-width: 0; }
+section { display: grid; gap: 18px; scroll-margin-top: 24px; min-width: 0; }
+
+h2 {
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 31px;
+  line-height: 1.15;
+  letter-spacing: -.015em;
+  margin: 0;
+  text-wrap: balance;
+}
+h2 .num {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent);
+  display: block;
+  margin-bottom: 8px;
+  letter-spacing: .1em;
+}
+h3 {
+  font-family: var(--sans);
+  font-weight: 600;
+  font-size: 16px;
+  letter-spacing: .01em;
+  margin: 12px 0 -6px;
+}
+p { margin: 0; max-width: 66ch; }
+a { color: var(--accent); }
+strong { font-weight: 600; }
+code {
+  font-family: var(--mono);
+  font-size: .88em;
+  background: var(--surface-2);
+  padding: .12em .38em;
+  border-radius: 4px;
+}
+
+ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 8px; max-width: 66ch; }
+ul.plain li::marker { color: var(--accent); }
+
+/* ---------- chain diagram ---------- */
+.figure { display: grid; gap: 12px; margin: 6px 0; min-width: 0; }
+.figscroll { overflow-x: auto; padding: 4px 0 8px; }
+.chain { display: flex; align-items: center; gap: 0; width: max-content; padding: 2px; }
+.chain + .chain { margin-top: 14px; }
+
+.lnode {
+  display: grid;
+  grid-template-columns: auto 30px;
+  align-items: stretch;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  font-family: var(--mono);
+}
+.lnode .val {
+  padding: 12px 15px;
+  font-size: 17px; font-weight: 500;
+  color: var(--ink);
+}
+.lnode .ptr {
+  display: grid; place-items: center;
+  border-left: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--hot);
+  font-size: 12px;
+}
+.lnode.on   { border-color: var(--accent); background: var(--accent-2); }
+.lnode.on .ptr { background: transparent; border-left-color: var(--accent); }
+.lnode.new  { border-color: var(--ok); background: var(--ok-2); }
+.lnode.new .ptr { background: transparent; border-left-color: var(--ok); }
+.lnode.dead { opacity: .42; }
+.lnode.ghost { border-style: dashed; background: transparent; box-shadow: none; }
+.lnode.ghost .val { color: var(--muted); }
+
+.link {
+  font-family: var(--mono);
+  color: var(--hot);
+  font-size: 15px;
+  padding: 0 2px;
+  letter-spacing: -.05em;
+}
+.link.cut { color: var(--muted); text-decoration: line-through; opacity: .6; }
+.link.made { color: var(--ok); }
+.nul {
+  font-family: var(--mono); font-size: 15px; color: var(--muted);
+  padding-left: 6px;
+}
+.tags { display: flex; width: max-content; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; }
+.tags span { text-align: center; color: var(--accent); }
+
+.ringfig { width: max-content; padding-top: 4px; }
+.loopback {
+  border: 1.5px solid var(--hot);
+  border-top: 0;
+  border-radius: 0 0 12px 12px;
+  height: 30px;
+  margin-top: 8px;
+  display: grid;
+  place-items: end center;
+  position: relative;
+}
+.loopback::before {
+  content: "\25B2";
+  position: absolute; left: -7px; top: -13px;
+  color: var(--hot); font-size: 12px; line-height: 1;
+}
+.loopback span {
+  font-family: var(--mono); font-size: 11.5px; color: var(--hot);
+  background: var(--bg); padding: 0 10px; transform: translateY(50%);
+  white-space: nowrap;
+}
+
+.caption {
+  font-family: var(--mono); font-size: 12.5px; line-height: 1.55;
+  color: var(--muted); max-width: 70ch;
+}
+.caption b { color: var(--ink); font-weight: 500; }
+
+/* ---------- callout ---------- */
+.note {
+  border-left: 3px solid var(--accent);
+  background: var(--surface);
+  padding: 16px 20px;
+  border-radius: 0 8px 8px 0;
+  display: grid; gap: 8px;
+  box-shadow: var(--shadow);
+}
+.note.warn { border-left-color: var(--hot); }
+.note .label {
+  font-family: var(--mono); font-size: 11px; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--accent);
+}
+.note.warn .label { color: var(--hot); }
+.note p { font-size: 16px; }
+
+/* ---------- table ---------- */
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; min-width: 540px; font-size: 15px; }
+th, td { text-align: left; padding: 11px 16px; border-bottom: 1px solid var(--line-soft); }
+thead th {
+  font-family: var(--mono); font-size: 11px; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--muted); font-weight: 500;
+  background: var(--surface-2); border-bottom: 1px solid var(--line);
+}
+tbody tr:last-child td { border-bottom: 0; }
+td.op { font-family: var(--mono); font-size: 13.5px; }
+.chip {
+  display: inline-block;
+  font-family: var(--mono); font-size: 12px; font-weight: 500;
+  padding: 2px 9px; border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.chip.fast { background: var(--ok-2);  color: var(--ok); }
+.chip.slow { background: var(--hot-2); color: var(--hot); }
+.chip.mid  { background: var(--accent-2); color: var(--accent); }
+
+/* ---------- code ---------- */
+.codeblock {
+  background: var(--code-bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.codeblock .filename {
+  font-family: var(--mono); font-size: 11.5px; letter-spacing: .08em;
+  color: var(--muted);
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+  display: flex; justify-content: space-between; gap: 12px;
+}
+.codeblock pre { margin: 0; padding: 18px 16px; overflow-x: auto; }
+.codeblock code {
+  font-family: var(--mono); font-size: 13.5px; line-height: 1.7;
+  background: none; padding: 0; color: var(--ink);
+  display: block; white-space: pre;
+}
+.c  { color: var(--muted); font-style: italic; }
+.k  { color: var(--accent); font-weight: 500; }
+.s  { color: var(--hot); }
+.n  { color: var(--ok); }
+.f  { font-weight: 600; }
+
+/* ---------- drills ---------- */
+.drills { display: grid; gap: 10px; counter-reset: drill; }
+.drill {
+  display: grid; grid-template-columns: 30px 1fr; gap: 14px;
+  padding: 14px 18px 14px 14px;
+  background: var(--surface); border: 1px solid var(--line-soft); border-radius: 8px;
+}
+.drill::before {
+  counter-increment: drill; content: counter(drill, decimal-leading-zero);
+  font-family: var(--mono); font-size: 12px; color: var(--accent); padding-top: 4px;
+}
+.drill b { font-weight: 600; }
+.drill span { display: block; color: var(--muted); font-size: 15px; }
+
+footer {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--line);
+  padding-top: 22px; margin-top: 16px;
+  font-family: var(--mono); font-size: 12.5px; color: var(--muted);
+}
+</style>
+
+<div class="shell">
+
+  <header class="masthead">
+    <p class="eyebrow">Data Structures &amp; Algorithms · 02</p>
+    <h1>The <em>linked list</em>, one hop at a time</h1>
+    <p class="standfirst">Give up contiguous memory and every cost from the array page inverts. Nothing shifts on insert — but nothing can be indexed either. This is the trade, drawn out link by link — singly, doubly, and circular.</p>
+    <div class="meta">
+      <span>~15 min read</span>
+      <span>Python 3</span>
+      <span>runnable: linked_list.py</span>
+      <a href="https://claude.ai/code/artifact/26820759-e0f5-4a9b-aeb3-bc8fd4861344">← part 01: arrays</a>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="Sections">
+    <ol>
+      <li><a href="#what"><b>01</b> What it is</a></li>
+      <li><a href="#flip"><b>02</b> The cost flip</a></li>
+      <li><a href="#pointer"><b>03</b> The pointer dance</a></li>
+      <li><a href="#dummy"><b>04</b> The dummy head</a></li>
+      <li><a href="#reverse"><b>05</b> Reversing a list</a></li>
+      <li><a href="#runners"><b>06</b> Fast &amp; slow pointers</a></li>
+      <li><a href="#doubly"><b>07</b> Doubly linked</a></li>
+      <li><a href="#circular"><b>08</b> Circular lists</a></li>
+      <li><a href="#when"><b>09</b> When to use one</a></li>
+      <li><a href="#traps"><b>10</b> Traps</a></li>
+      <li><a href="#drills"><b>11</b> Drills</a></li>
+    </ol>
+  </nav>
+
+  <article>
+
+    <!-- 01 -->
+    <section id="what">
+      <h2><span class="num">01</span>What a linked list is</h2>
+      <p>A linked list is a chain of <strong>nodes</strong>. Each node holds two things: a value, and the address of the next node. The last node points at nothing, which is how you know the chain has ended.</p>
+      <div class="figure">
+        <div class="figscroll">
+          <div class="chain">
+            <div class="lnode"><span class="val">12</span><span class="ptr">●</span></div>
+            <span class="link">──▶</span>
+            <div class="lnode"><span class="val">7</span><span class="ptr">●</span></div>
+            <span class="link">──▶</span>
+            <div class="lnode"><span class="val">93</span><span class="ptr">●</span></div>
+            <span class="link">──▶</span>
+            <div class="lnode"><span class="val">4</span><span class="ptr">●</span></div>
+            <span class="link">──▶</span>
+            <span class="nul">None</span>
+          </div>
+        </div>
+        <p class="caption">Each box is one node: <b>value</b> on the left, <b>next</b> pointer on the right. The variable <code>head</code> holds the first node — lose it, and the entire list is unreachable.</p>
+      </div>
+      <p>The nodes are allocated separately, so they can sit anywhere in memory, in any order:</p>
+      <div class="figure">
+        <div class="figscroll">
+          <div class="tablewrap" style="min-width:0">
+            <table style="min-width:420px">
+              <thead><tr><th>Node</th><th>Lives at</th><th>Its next points to</th></tr></thead>
+              <tbody>
+                <tr><td class="op">12</td><td class="op">0x7F30</td><td class="op">0x4A18</td></tr>
+                <tr><td class="op">7</td><td class="op">0x4A18</td><td class="op">0xC204</td></tr>
+                <tr><td class="op">93</td><td class="op">0xC204</td><td class="op">0x1E90</td></tr>
+                <tr><td class="op">4</td><td class="op">0x1E90</td><td class="op">None</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <p class="caption">No pattern in those addresses — and no pattern means <b>no address arithmetic</b>. Compare the array page, where the addresses stepped by exactly 8 every time. That single difference produces every cost in the next section.</p>
+      </div>
+      <div class="codeblock">
+        <div class="filename"><span>linked_list.py</span><span>class Node — the whole idea</span></div>
+        <pre><code><span class="k">class</span> <span class="f">Node</span>:
+    <span class="s">"""One link: a value, and the address of whoever comes next."""</span>
+
+    __slots__ = (<span class="s">"value"</span>, <span class="s">"next"</span>)   <span class="c"># no per-node __dict__ — saves memory</span>
+
+    <span class="k">def</span> <span class="f">__init__</span>(self, value, next=<span class="k">None</span>):
+        self.value = value
+        self.next = next            <span class="c"># another Node, or None at the end</span>
+
+
+<span class="c"># Build a chain by hand: 12 -> 7 -> 93 -> None</span>
+head = Node(<span class="n">12</span>, Node(<span class="n">7</span>, Node(<span class="n">93</span>)))</code></pre>
+      </div>
+    </section>
+
+    <!-- 02 -->
+    <section id="flip">
+      <h2><span class="num">02</span>The cost flip</h2>
+      <p>Put the two structures side by side and the pattern is stark. Wherever an array is fast, a linked list is slow, and the reverse.</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Operation</th><th>Array</th><th>Linked list</th><th>Why it differs</th></tr></thead>
+          <tbody>
+            <tr><td class="op">read at index i</td><td><span class="chip fast">O(1)</span></td><td><span class="chip slow">O(n)</span></td><td>No arithmetic — you must walk</td></tr>
+            <tr><td class="op">insert at front</td><td><span class="chip slow">O(n)</span></td><td><span class="chip fast">O(1)</span></td><td>Nothing shifts, just re-point</td></tr>
+            <tr><td class="op">delete at front</td><td><span class="chip slow">O(n)</span></td><td><span class="chip fast">O(1)</span></td><td>Move head forward one link</td></tr>
+            <tr><td class="op">insert after a known node</td><td><span class="chip slow">O(n)</span></td><td><span class="chip fast">O(1)</span></td><td>Two pointer writes, done</td></tr>
+            <tr><td class="op">append at end</td><td><span class="chip fast">O(1)*</span></td><td><span class="chip fast">O(1)</span></td><td>Needs a stored tail pointer</td></tr>
+            <tr><td class="op">search for a value</td><td><span class="chip slow">O(n)</span></td><td><span class="chip slow">O(n)</span></td><td>Both scan</td></tr>
+            <tr><td class="op">binary search</td><td><span class="chip mid">O(log n)</span></td><td><span class="chip slow">n/a</span></td><td>Can't jump to the middle</td></tr>
+            <tr><td class="op">memory per element</td><td><span class="chip fast">value</span></td><td><span class="chip slow">value + ptr</span></td><td>Every node carries overhead</td></tr>
+            <tr><td class="op">cache behaviour</td><td><span class="chip fast">excellent</span></td><td><span class="chip slow">poor</span></td><td>Scattered nodes miss the cache</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The last two rows are the ones textbooks understate. A node costs a value <em>plus</em> 8 bytes of pointer plus allocator overhead, and because the nodes are scattered, each hop is a potential cache miss. In practice an array often beats a linked list even at tasks where the O-notation says it shouldn't.</p>
+      <div class="note">
+        <span class="label">Read the table this way</span>
+        <p>"Insert is O(1)" is only true once you are <em>already holding</em> the node. Getting there is O(n). A linked list is fast at rearranging, not at finding — the win shows up when you arrive holding a node reference already, as an LRU cache does.</p>
+      </div>
+    </section>
+
+    <!-- 03 -->
+    <section id="pointer">
+      <h2><span class="num">03</span>The pointer dance</h2>
+      <p>Inserting means creating a node and redirecting exactly two arrows. No neighbours move — they don't even know it happened.</p>
+      <div class="figure">
+        <div class="figscroll">
+          <div class="chain">
+            <div class="lnode"><span class="val">12</span><span class="ptr">●</span></div>
+            <span class="link cut">──▶</span>
+            <div class="lnode"><span class="val">7</span><span class="ptr">●</span></div>
+            <span class="link">──▶</span>
+            <span class="nul">None</span>
+          </div>
+          <div class="chain">
+            <div class="lnode"><span class="val">12</span><span class="ptr">●</span></div>
+            <span class="link made">──▶</span>
+            <div class="lnode new"><span class="val">55</span><span class="ptr">●</span></div>
+            <span class="link made">──▶</span>
+            <div class="lnode"><span class="val">7</span><span class="ptr">●</span></div>
+            <span class="link">──▶</span>
+            <span class="nul">None</span>
+          </div>
+        </div>
+        <p class="caption"><b>insert_after(node_12, 55)</b> — the old arrow is cut, two new ones are made. Cost is the same whether the list holds ten nodes or ten million. That is the whole advantage over an array, where every element to the right had to physically shift.</p>
+      </div>
+      <div class="codeblock">
+        <div class="filename"><span>insert &amp; delete</span><span>order of assignment matters</span></div>
+        <pre><code><span class="k">def</span> <span class="f">insert_after</span>(self, node, value):
+    <span class="s">"""O(1) — given the node. Finding the node is the O(n) part."""</span>
+    node.next = Node(value, node.next)
+    <span class="c"># the new node grabs node.next FIRST, then node points at it.</span>
+    <span class="c"># Do it in the other order and you lose the rest of the list.</span>
+    self._size += <span class="n">1</span>
+
+
+<span class="k">def</span> <span class="f">prepend</span>(self, value):
+    <span class="s">"""O(1) — the linked list's headline win over an array."""</span>
+    self.head = Node(value, self.head)
+    <span class="k">if</span> self.tail <span class="k">is</span> <span class="k">None</span>:      <span class="c"># first node ever: it is also the tail</span>
+        self.tail = self.head
+    self._size += <span class="n">1</span>
+
+
+<span class="k">def</span> <span class="f">pop_front</span>(self):
+    <span class="s">"""O(1) — move the head forward one link."""</span>
+    <span class="k">if</span> self.head <span class="k">is</span> <span class="k">None</span>:
+        <span class="k">raise</span> <span class="k">IndexError</span>(<span class="s">"pop from empty list"</span>)
+    node = self.head
+    self.head = node.next
+    <span class="k">if</span> self.head <span class="k">is</span> <span class="k">None</span>:      <span class="c"># list is now empty — tail must go too</span>
+        self.tail = <span class="k">None</span>
+    self._size -= <span class="n">1</span>
+    <span class="k">return</span> node.value</code></pre>
+      </div>
+      <p>Deleting is the mirror image: point the <em>previous</em> node past the doomed one, and it becomes unreachable. Python's garbage collector reclaims it; in C you would call <code>free</code> yourself.</p>
+      <div class="figure">
+        <div class="figscroll">
+          <div class="chain">
+            <div class="lnode"><span class="val">12</span><span class="ptr">●</span></div>
+            <span class="link cut">──▶</span>
+            <div class="lnode dead"><span class="val">55</span><span class="ptr">●</span></div>
+            <span class="link cut">──▶</span>
+            <div class="lnode"><span class="val">7</span><span class="ptr">●</span></div>
+            <span class="link">──▶</span>
+            <span class="nul">None</span>
+          </div>
+          <div class="chain">
+            <div class="lnode"><span class="val">12</span><span class="ptr">●</span></div>
+            <span class="link made">──────────────▶</span>
+            <div class="lnode"><span class="val">7</span><span class="ptr">●</span></div>
+            <span class="link">──▶</span>
+            <span class="nul">None</span>
+          </div>
+        </div>
+        <p class="caption"><b>prev.next = prev.next.next</b> — one assignment removes a node. The catch: in a singly linked list you cannot get to <code>prev</code> from the node itself, so deletion means walking from the head. Section 07 fixes that.</p>
+      </div>
+    </section>
+
+    <!-- 04 -->
+    <section id="dummy">
+      <h2><span class="num">04</span>The dummy head trick</h2>
+      <p>Almost every linked-list bug is the same bug: the first node has no <code>prev</code>, so it needs a special case, and the special case is where the mistake hides. The fix is to invent a node that sits in front of the real head.</p>
+      <div class="figure">
+        <div class="figscroll">
+          <div class="chain">
+            <div class="lnode ghost"><span class="val">dummy</span><span class="ptr">●</span></div>
+            <span class="link">──▶</span>
+            <div class="lnode"><span class="val">12</span><span class="ptr">●</span></div>
+            <span class="link">──▶</span>
+            <div class="lnode"><span class="val">7</span><span class="ptr">●</span></div>
+            <span class="link">──▶</span>
+            <span class="nul">None</span>
+          </div>
+        </div>
+        <p class="caption">Now <b>every</b> real node has a predecessor, including the first. The loop body becomes identical for all positions, and <code>dummy.next</code> is the answer at the end — even if the head itself was removed.</p>
+      </div>
+      <div class="codeblock">
+        <div class="filename"><span>remove(value)</span><span>no special case for the head</span></div>
+        <pre><code><span class="k">def</span> <span class="f">remove</span>(self, value):
+    <span class="s">"""O(n). The dummy means deleting the head needs no special case."""</span>
+    dummy = Node(<span class="k">None</span>, self.head)
+    prev = dummy
+    <span class="k">while</span> prev.next <span class="k">is</span> <span class="k">not</span> <span class="k">None</span>:
+        <span class="k">if</span> prev.next.value == value:
+            prev.next = prev.next.next    <span class="c"># unlink — one line, every case</span>
+            self.head = dummy.next        <span class="c"># works even if head was removed</span>
+            self._size -= <span class="n">1</span>
+            <span class="k">return</span> <span class="k">True</span>
+        prev = prev.next
+    <span class="k">return</span> <span class="k">False</span></code></pre>
+      </div>
+      <div class="note">
+        <span class="label">Habit worth forming</span>
+        <p>Start every linked-list function that might change the head with <code>dummy = Node(None, head)</code>, and finish it with <code>return dummy.next</code>. It costs one throwaway node and removes an entire category of edge cases.</p>
+      </div>
+    </section>
+
+    <!-- 05 -->
+    <section id="reverse">
+      <h2><span class="num">05</span>Reversing a list: three cursors</h2>
+      <p>The most-asked linked-list question, and a good test of whether pointers have clicked. Turn every arrow around in one pass, using O(1) extra space.</p>
+      <p>The trap is obvious once stated: the moment you overwrite <code>curr.next</code>, you have lost the rest of the list. So you save it first. Three cursors — <strong>prev</strong> (already flipped), <strong>curr</strong> (flipping now), <strong>nxt</strong> (saved for safety):</p>
+      <div class="figure">
+        <div class="figscroll">
+          <div class="chain">
+            <div class="lnode on"><span class="val">1</span><span class="ptr">●</span></div>
+            <span class="link cut">──▶</span>
+            <div class="lnode on"><span class="val">2</span><span class="ptr">●</span></div>
+            <span class="link">──▶</span>
+            <div class="lnode"><span class="val">3</span><span class="ptr">●</span></div>
+            <span class="link">──▶</span>
+            <div class="lnode"><span class="val">4</span><span class="ptr">●</span></div>
+            <span class="link">──▶</span>
+            <span class="nul">None</span>
+          </div>
+          <div class="tags" style="gap:34px; padding-left:12px">
+            <span>prev</span><span>curr</span><span>nxt</span>
+          </div>
+          <div class="chain">
+            <span class="nul" style="padding:0 6px 0 0">None</span>
+            <span class="link made">◀──</span>
+            <div class="lnode new"><span class="val">1</span><span class="ptr">●</span></div>
+            <span class="link made">◀──</span>
+            <div class="lnode new"><span class="val">2</span><span class="ptr">●</span></div>
+            <span class="link">   </span>
+            <div class="lnode"><span class="val">3</span><span class="ptr">●</span></div>
+            <span class="link">──▶</span>
+            <div class="lnode"><span class="val">4</span><span class="ptr">●</span></div>
+            <span class="link">──▶</span>
+            <span class="nul">None</span>
+          </div>
+        </div>
+        <p class="caption">Mid-pass: the left half already points backwards, the right half has not been touched. When <code>curr</code> falls off the end, <code>prev</code> is standing on the new head.</p>
+      </div>
+      <div class="codeblock">
+        <div class="filename"><span>reverse</span><span>O(n) time, O(1) space</span></div>
+        <pre><code><span class="k">def</span> <span class="f">reverse_nodes</span>(head):
+    prev, curr = <span class="k">None</span>, head
+    <span class="k">while</span> curr <span class="k">is</span> <span class="k">not</span> <span class="k">None</span>:
+        nxt = curr.next      <span class="c"># 1. save it BEFORE cutting the link</span>
+        curr.next = prev     <span class="c"># 2. flip the arrow</span>
+        prev = curr          <span class="c"># 3. advance prev</span>
+        curr = nxt           <span class="c"># 4. advance curr</span>
+    <span class="k">return</span> prev             <span class="c"># the old last node is the new head</span>
+
+
+<span class="c"># The same four steps as one Python tuple assignment — clever, but</span>
+<span class="c"># write the explicit version in an interview so the order is visible:</span>
+<span class="c">#     curr.next, prev, curr = prev, curr, curr.next</span></code></pre>
+      </div>
+    </section>
+
+    <!-- 06 -->
+    <section id="runners">
+      <h2><span class="num">06</span>Fast and slow pointers</h2>
+      <p>You cannot jump to the middle of a linked list, and you cannot ask its length without walking it. Two pointers moving at <em>different speeds</em> get around both limits in a single pass.</p>
+
+      <h3>Finding the middle</h3>
+      <p>Slow takes one step, fast takes two. Fast reaches the end in half the time, so slow is standing on the middle when it does.</p>
+      <div class="figure">
+        <div class="figscroll">
+          <div class="chain">
+            <div class="lnode"><span class="val">1</span><span class="ptr">●</span></div>
+            <span class="link">──▶</span>
+            <div class="lnode"><span class="val">2</span><span class="ptr">●</span></div>
+            <span class="link">──▶</span>
+            <div class="lnode on"><span class="val">3</span><span class="ptr">●</span></div>
+            <span class="link">──▶</span>
+            <div class="lnode"><span class="val">4</span><span class="ptr">●</span></div>
+            <span class="link">──▶</span>
+            <div class="lnode new"><span class="val">5</span><span class="ptr">●</span></div>
+            <span class="link">──▶</span>
+            <span class="nul">None</span>
+          </div>
+        </div>
+        <p class="caption">After two iterations: <b>slow</b> (teal) is on node 3, <b>fast</b> (green) is on node 5 and about to run out of list. Slow has found the middle without anyone counting.</p>
+      </div>
+
+      <h3>Floyd's cycle detection</h3>
+      <p>If the chain loops back on itself, a naive traversal never terminates. But on a circular track a runner going twice as fast eventually laps the slower one — so if the two pointers ever land on the same node, there is a cycle.</p>
+      <div class="codeblock">
+        <div class="filename"><span>fast &amp; slow</span><span>middle · cycle · cycle start</span></div>
+        <pre><code><span class="k">def</span> <span class="f">find_middle</span>(head):
+    <span class="s">"""One pass, O(1) space — no length needed first."""</span>
+    slow = fast = head
+    <span class="k">while</span> fast <span class="k">is</span> <span class="k">not</span> <span class="k">None</span> <span class="k">and</span> fast.next <span class="k">is</span> <span class="k">not</span> <span class="k">None</span>:
+        slow = slow.next
+        fast = fast.next.next
+    <span class="k">return</span> slow
+
+
+<span class="k">def</span> <span class="f">has_cycle</span>(head):
+    <span class="s">"""Floyd's tortoise and hare. O(n) time, O(1) space."""</span>
+    slow = fast = head
+    <span class="k">while</span> fast <span class="k">is</span> <span class="k">not</span> <span class="k">None</span> <span class="k">and</span> fast.next <span class="k">is</span> <span class="k">not</span> <span class="k">None</span>:
+        slow = slow.next
+        fast = fast.next.next
+        <span class="k">if</span> slow <span class="k">is</span> fast:      <span class="c"># `is`, not `==` — identity, not value</span>
+            <span class="k">return</span> <span class="k">True</span>
+    <span class="k">return</span> <span class="k">False</span>
+
+
+<span class="k">def</span> <span class="f">nth_from_end</span>(head, n):
+    <span class="s">"""Gap pointers: start lead n ahead, then move both together."""</span>
+    lead = head
+    <span class="k">for</span> _ <span class="k">in</span> <span class="k">range</span>(n):
+        <span class="k">if</span> lead <span class="k">is</span> <span class="k">None</span>:
+            <span class="k">return</span> <span class="k">None</span>
+        lead = lead.next
+    trail = head
+    <span class="k">while</span> lead <span class="k">is</span> <span class="k">not</span> <span class="k">None</span>:   <span class="c"># the gap stays fixed at n</span>
+        lead = lead.next
+        trail = trail.next
+    <span class="k">return</span> trail</code></pre>
+      </div>
+      <div class="note">
+        <span class="label">Floyd, part two</span>
+        <p>Once the pointers collide, reset one of them to the head and step <em>both</em> one node at a time. They meet exactly at the node where the cycle begins. <code>cycle_start()</code> in <code>linked_list.py</code> does this — it looks like magic and falls out of simple algebra on the distances.</p>
+      </div>
+    </section>
+
+    <!-- 07 -->
+    <section id="doubly">
+      <h2><span class="num">07</span>Doubly linked lists</h2>
+      <p>Add a second pointer to each node — <code>prev</code> as well as <code>next</code> — and a node gains the ability to remove <em>itself</em>, with no walk from the head.</p>
+      <div class="figure">
+        <div class="figscroll">
+          <div class="chain">
+            <span class="nul" style="padding:0 6px 0 0">None</span>
+            <span class="link">◀──▶</span>
+            <div class="lnode"><span class="val">12</span><span class="ptr">●</span></div>
+            <span class="link">◀──▶</span>
+            <div class="lnode on"><span class="val">7</span><span class="ptr">●</span></div>
+            <span class="link">◀──▶</span>
+            <div class="lnode"><span class="val">93</span><span class="ptr">●</span></div>
+            <span class="link">◀──▶</span>
+            <span class="nul">None</span>
+          </div>
+        </div>
+        <p class="caption">Traversable in both directions. The node holding 7 knows both of its neighbours, so <b>unlink</b> is O(1) — the operation that makes an LRU cache possible.</p>
+      </div>
+      <div class="codeblock">
+        <div class="filename"><span>DoublyLinkedList</span><span>O(1) removal of a node you hold</span></div>
+        <pre><code><span class="k">def</span> <span class="f">unlink</span>(self, node):
+    <span class="s">"""O(1) — impossible in a singly linked list without finding prev."""</span>
+    <span class="k">if</span> node.prev <span class="k">is</span> <span class="k">not</span> <span class="k">None</span>:
+        node.prev.next = node.next
+    <span class="k">else</span>:
+        self.head = node.next        <span class="c"># it was the head</span>
+
+    <span class="k">if</span> node.next <span class="k">is</span> <span class="k">not</span> <span class="k">None</span>:
+        node.next.prev = node.prev
+    <span class="k">else</span>:
+        self.tail = node.prev        <span class="c"># it was the tail</span>
+
+    node.prev = node.next = <span class="k">None</span>     <span class="c"># help the GC, avoid stale links</span>
+    self._size -= <span class="n">1</span>
+    <span class="k">return</span> node.value</code></pre>
+      </div>
+      <p>The price is one extra pointer per node and two updates instead of one on every change. You are buying O(1) removal and backwards traversal with memory and bookkeeping.</p>
+      <div class="note">
+        <span class="label">You already use one</span>
+        <p><code>collections.deque</code> is a doubly linked list of small blocks. That is exactly why <code>appendleft</code> and <code>popleft</code> are O(1) on a deque and O(n) on a list — and why the array page told you to reach for it.</p>
+      </div>
+    </section>
+
+    <!-- 08 -->
+    <section id="circular">
+      <h2><span class="num">08</span>Circular linked lists</h2>
+      <p>Point the last node back at the first instead of at <code>None</code>, and the chain becomes a ring. There is no end any more — only a lap.</p>
+      <div class="figure">
+        <div class="figscroll">
+          <div class="ringfig">
+            <div class="chain">
+              <div class="lnode on"><span class="val">1</span><span class="ptr">&#9679;</span></div>
+              <span class="link">&#9472;&#9472;&#9654;</span>
+              <div class="lnode"><span class="val">2</span><span class="ptr">&#9679;</span></div>
+              <span class="link">&#9472;&#9472;&#9654;</span>
+              <div class="lnode"><span class="val">3</span><span class="ptr">&#9679;</span></div>
+              <span class="link">&#9472;&#9472;&#9654;</span>
+              <div class="lnode new"><span class="val">4</span><span class="ptr">&#9679;</span></div>
+            </div>
+            <div class="loopback"><span>tail.next points back at the head</span></div>
+          </div>
+        </div>
+        <p class="caption">No <code>None</code> anywhere. <b>Teal</b> is the head, <b>green</b> is the tail — and the tail's next pointer closes the ring.</p>
+      </div>
+
+      <h3>Store the tail, not the head</h3>
+      <p>This is the design decision worth stealing. Since <code>tail.next</code> <em>is</em> the head, <strong>one pointer gives O(1) access to both ends</strong>. A plain singly linked list needs two fields to manage the same thing.</p>
+      <div class="codeblock">
+        <div class="filename"><span>CircularLinkedList</span><span>one pointer, both ends</span></div>
+        <pre><code><span class="k">class</span> <span class="f">CircularLinkedList</span>:
+
+    <span class="k">def</span> <span class="f">__init__</span>(self):
+        self.tail = <span class="k">None</span>          <span class="c"># tail.next is the head</span>
+        self._size = <span class="n">0</span>
+
+    <span class="k">@property</span>
+    <span class="k">def</span> <span class="f">head</span>(self):
+        <span class="k">return</span> self.tail.next <span class="k">if</span> self.tail <span class="k">is</span> <span class="k">not</span> <span class="k">None</span> <span class="k">else</span> <span class="k">None</span>
+
+    <span class="k">def</span> <span class="f">append</span>(self, value):
+        <span class="s">"""O(1). Insert after the tail, then become the tail."""</span>
+        node = Node(value)
+        <span class="k">if</span> self.tail <span class="k">is</span> <span class="k">None</span>:
+            node.next = node          <span class="c"># a one-node ring points at itself</span>
+            self.tail = node
+        <span class="k">else</span>:
+            node.next = self.tail.next    <span class="c"># new node -> head</span>
+            self.tail.next = node
+            self.tail = node              <span class="c"># the only line appendleft omits</span>
+        self._size += <span class="n">1</span></code></pre>
+      </div>
+      <p><code>appendleft</code> is the identical code with the last line removed. In a ring, "front" and "back" are one position seen from either side of the tail pointer — so both are O(1), the thing a singly linked list could never give you.</p>
+
+      <h3>Traversal must be do-while</h3>
+      <p>Every loop you have written so far ended at <code>None</code>. Nothing is ever <code>None</code> here, so that condition spins forever. Stop when you arrive back where you started instead:</p>
+      <div class="codeblock">
+        <div class="filename"><span>__iter__</span><span>act first, then test</span></div>
+        <pre><code><span class="k">def</span> <span class="f">__iter__</span>(self):
+    <span class="k">if</span> self.tail <span class="k">is</span> <span class="k">None</span>:
+        <span class="k">return</span>
+    node = self.tail.next             <span class="c"># start at the head</span>
+    <span class="k">while</span> <span class="k">True</span>:
+        <span class="k">yield</span> node.value
+        node = node.next
+        <span class="k">if</span> node <span class="k">is</span> self.tail.next:   <span class="c"># completed one full lap — stop</span>
+            <span class="k">break</span>
+
+<span class="c"># while node is not None:  &lt;- INFINITE LOOP. There is no terminator.</span></code></pre>
+      </div>
+
+      <h3>Rotation is free</h3>
+      <p>Rotating an array by one position is O(n) — every element shifts. In a ring, "rotating" just means calling a different node the tail. Nothing moves at all.</p>
+      <div class="codeblock">
+        <div class="filename"><span>rotate</span><span>why schedulers like rings</span></div>
+        <pre><code><span class="k">def</span> <span class="f">rotate</span>(self, steps=<span class="n">1</span>):
+    <span class="s">"""O(steps) — and nothing is ever copied or moved."""</span>
+    <span class="k">if</span> self.tail <span class="k">is</span> <span class="k">None</span>:
+        <span class="k">return</span>
+    <span class="k">for</span> _ <span class="k">in</span> <span class="k">range</span>(steps % self._size):
+        self.tail = self.tail.next
+
+
+<span class="c"># 1 -&gt; 2 -&gt; 3 -&gt; 4 -&gt; 5 -┐   rotate()  ->   2 -&gt; 3 -&gt; 4 -&gt; 5 -&gt; 1 -┐</span>
+<span class="c"># One pointer assignment. The nodes never noticed.</span></code></pre>
+      </div>
+
+      <h3>Where rings are actually used</h3>
+      <ul class="plain">
+        <li><strong>Round-robin scheduling.</strong> Give each process its slice, advance the tail, repeat forever. The OS never reaches an end and never restarts a loop.</li>
+        <li><strong>Turn order and playlists.</strong> Player 4 is followed by player 1 with no wraparound check anywhere in your code.</li>
+        <li><strong>The Linux kernel's <code>list_head</code>.</strong> A circular <em>doubly</em> linked list with a sentinel — so every insert and delete is branch-free, with no head or tail special cases at all.</li>
+        <li><strong>The Josephus problem.</strong> n people in a circle, every k-th eliminated. Build the ring, <code>rotate(k-1)</code>, <code>pop_front()</code>, repeat.</li>
+      </ul>
+      <div class="codeblock">
+        <div class="filename"><span>josephus</span><span>the ring solves it literally</span></div>
+        <pre><code><span class="k">def</span> <span class="f">josephus</span>(n, k):
+    <span class="s">"""Returns the survivor's original position (1-indexed)."""</span>
+    ring = CircularLinkedList(<span class="k">range</span>(<span class="n">1</span>, n + <span class="n">1</span>))
+    <span class="k">while</span> <span class="k">len</span>(ring) &gt; <span class="n">1</span>:
+        ring.rotate(k - <span class="n">1</span>)     <span class="c"># step to the node before the k-th</span>
+        ring.pop_front()      <span class="c"># eliminate the k-th</span>
+    <span class="k">return</span> ring.head.value
+
+
+<span class="c"># josephus(7, 2) -> 7</span></code></pre>
+      </div>
+      <div class="note warn">
+        <span class="label">Two things that will bite</span>
+        <p>Every traversal now needs a lap counter or an identity check, or it never returns — including the ones you write in a hurry to debug. And Floyd's <code>has_cycle()</code> from section 06 returns <code>True</code> on a healthy ring, <em>by design</em>. It is no longer a corruption check here.</p>
+      </div>
+      <div class="note">
+        <span class="label">Not the same thing</span>
+        <p>A <strong>circular buffer</strong> (or ring buffer) is a fixed-size <em>array</em> with head and tail indices that wrap using <code>% capacity</code>. Same mental picture, opposite implementation — it keeps the array's cache locality and never allocates. That is what audio pipelines and log collectors use.</p>
+      </div>
+    </section>
+
+    <!-- 09 -->
+    <section id="when">
+      <h2><span class="num">09</span>When to actually use one</h2>
+      <p>Honest answer for day-to-day Python: rarely. A <code>list</code> or a <code>deque</code> covers nearly everything, and both beat a hand-rolled chain on speed and readability. But the structure is worth knowing cold, because it shows up in these shapes:</p>
+      <ul class="plain">
+        <li><strong>LRU caches.</strong> A hash map points at nodes in a doubly linked list; touching an entry moves it to the front in O(1). This is <code>functools.lru_cache</code> in outline.</li>
+        <li><strong>Deques and queues.</strong> Constant-time work at both ends without ever resizing or copying.</li>
+        <li><strong>Anywhere resizing is unacceptable.</strong> Kernels, allocators and real-time systems avoid the unpredictable O(n) copy that a dynamic array performs when it grows.</li>
+        <li><strong>Splicing whole sublists.</strong> Moving a run of a million nodes into another list is a handful of pointer writes.</li>
+        <li><strong>Interviews.</strong> Pointer manipulation is easy to pose and hard to fake, so it is asked constantly.</li>
+      </ul>
+      <div class="note warn">
+        <span class="label">Reality check</span>
+        <p>Don't build a linked list in Python for performance — every node is a full Python object with its own allocation and reference counting. Build one to understand pointers, then use <code>list</code> or <code>deque</code> in real code.</p>
+      </div>
+    </section>
+
+    <!-- 10 -->
+    <section id="traps">
+      <h2><span class="num">10</span>Four traps</h2>
+
+      <h3>1. Overwriting a pointer before saving it</h3>
+      <div class="codeblock">
+        <div class="filename"><span>lost chain</span><span>the rest of the list vanishes</span></div>
+        <pre><code>curr.next = prev      <span class="c"># BROKEN — curr.next is gone, and with it</span>
+nxt = curr.next       <span class="c">#          everything that came after curr</span>
+
+nxt = curr.next       <span class="c"># correct — save first, then overwrite</span>
+curr.next = prev</code></pre>
+      </div>
+
+      <h3>2. Forgetting to update <code>tail</code> or <code>_size</code></h3>
+      <p>The chain looks right, then <code>len()</code> lies or <code>append</code> attaches to a node that is no longer in the list. Any method that can touch the first or last node must consider both fields.</p>
+
+      <h3>3. <code>fast.next.next</code> without checking <code>fast.next</code></h3>
+      <div class="codeblock">
+        <div class="filename"><span>AttributeError</span><span>guard both, in this order</span></div>
+        <pre><code><span class="k">while</span> fast <span class="k">is</span> <span class="k">not</span> <span class="k">None</span> <span class="k">and</span> fast.next <span class="k">is</span> <span class="k">not</span> <span class="k">None</span>:
+    fast = fast.next.next
+<span class="c"># Both guards are required. Python short-circuits `and`, so the second</span>
+<span class="c"># test only runs when fast is real — drop either and even-length lists crash.</span></code></pre>
+      </div>
+
+      <h3>4. Comparing nodes with <code>==</code> instead of <code>is</code></h3>
+      <p>Cycle detection asks "are these the <em>same node</em>", which is identity. Two distinct nodes can easily hold equal values, so <code>==</code> reports a cycle that isn't there. Use <code>is</code> for node comparisons and <code>==</code> only for values.</p>
+    </section>
+
+    <!-- 11 -->
+    <section id="drills">
+      <h2><span class="num">11</span>Drills</h2>
+      <p>Draw the pointers on paper before you type. Every one of these is O(n) time and O(1) space if you do it right.</p>
+      <div class="drills">
+        <div class="drill"><div><b>Remove the nth node from the end</b><span>One pass. Gap pointers plus a dummy head — the two tricks combine perfectly here.</span></div></div>
+        <div class="drill"><div><b>Merge two sorted lists</b><span>Relink the existing nodes, allocate nothing new. A dummy head kills the edge cases.</span></div></div>
+        <div class="drill"><div><b>Detect a palindrome</b><span>Find the middle, reverse the second half, compare, then restore the list.</span></div></div>
+        <div class="drill"><div><b>Remove duplicates from a sorted list</b><span>One pointer, one comparison. Watch the case where the tail is a duplicate.</span></div></div>
+        <div class="drill"><div><b>Find where a cycle begins</b><span>Floyd part two: collide, reset one pointer to the head, then step both by one.</span></div></div>
+        <div class="drill"><div><b>Add two numbers stored as digit lists</b><span>Digits are reversed, so you add head-to-head. Don't forget the final carry.</span></div></div>
+      </div>
+      <div class="note">
+        <span class="label">Next</span>
+        <p>Stacks and queues — not new storage, but two rules about <em>where</em> you're allowed to add and remove. Each one can be built on an array or on a linked list, and the choice between them is exactly the trade in section 02.</p>
+      </div>
+    </section>
+
+  </article>
+
+  <footer>linked_list.html · part 02 of the series · run <code>python3 linked_list.py</code> · <a href="https://claude.ai/code/artifact/26820759-e0f5-4a9b-aeb3-bc8fd4861344">part 01: arrays</a></footer>
+
+</div>

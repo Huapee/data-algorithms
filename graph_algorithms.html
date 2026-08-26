@@ -1,0 +1,836 @@
+<title>Graph Algorithms Past the Traversal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+
+<style>
+/* ---------- tokens: light is the base, both dark states re-declare ---------- */
+:root {
+  --bg:        #EDF0EE;
+  --surface:   #FAFBF9;
+  --surface-2: #E2E8E5;
+  --ink:       #12201E;
+  --muted:     #576B67;
+  --line:      #C8D3CF;
+  --line-soft: #DDE4E1;
+  --accent:    #0B6E6A;
+  --accent-2:  #D3E7E4;
+  --hot:       #B4400C;
+  --hot-2:     #F5DFD2;
+  --ok:        #2E6B4F;
+  --ok-2:      #D7E8DE;
+  --code-bg:   #F3F6F4;
+  --shadow:    0 1px 2px rgba(18,32,30,.06), 0 8px 24px rgba(18,32,30,.05);
+
+  --sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --serif: "Fraunces", ui-serif, Georgia, "Times New Roman", serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg:        #0B1413;
+    --surface:   #111D1B;
+    --surface-2: #182724;
+    --ink:       #E5ECE9;
+    --muted:     #93A6A1;
+    --line:      #27403B;
+    --line-soft: #1C2E2B;
+    --accent:    #56D3C6;
+    --accent-2:  #10332F;
+    --hot:       #F09760;
+    --hot-2:     #38231A;
+    --ok:        #6FCB9B;
+    --ok-2:      #13301F;
+    --code-bg:   #0E1A18;
+    --shadow:    0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.28);
+  }
+}
+:root[data-theme="dark"] {
+  --bg:        #0B1413;
+  --surface:   #111D1B;
+  --surface-2: #182724;
+  --ink:       #E5ECE9;
+  --muted:     #93A6A1;
+  --line:      #27403B;
+  --line-soft: #1C2E2B;
+  --accent:    #56D3C6;
+  --accent-2:  #10332F;
+  --hot:       #F09760;
+  --hot-2:     #38231A;
+  --ok:        #6FCB9B;
+  --ok-2:      #13301F;
+  --code-bg:   #0E1A18;
+  --shadow:    0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.28);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 17px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+
+/* ---------- shell ---------- */
+.shell {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 24px 96px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 48px;
+}
+@media (min-width: 1060px) {
+  .shell { grid-template-columns: 200px minmax(0, 70ch); justify-content: center; align-items: start; }
+}
+
+/* ---------- masthead ---------- */
+.masthead { grid-column: 1 / -1; padding: 72px 0 40px; border-bottom: 1px solid var(--line); }
+.eyebrow {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin: 0 0 18px;
+}
+.masthead h1 {
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: clamp(46px, 8vw, 88px);
+  line-height: .95;
+  letter-spacing: -.02em;
+  margin: 0;
+  text-wrap: balance;
+}
+.masthead h1 em { font-style: italic; color: var(--accent); }
+.standfirst {
+  font-size: 20px;
+  line-height: 1.5;
+  color: var(--muted);
+  max-width: 54ch;
+  margin: 24px 0 0;
+}
+.meta {
+  display: flex; flex-wrap: wrap; gap: 10px;
+  margin: 28px 0 0;
+  font-family: var(--mono); font-size: 12px;
+}
+.meta span, .meta a {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 12px;
+  color: var(--muted);
+  text-decoration: none;
+}
+.meta a:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ---------- section rail ---------- */
+.rail { display: none; }
+@media (min-width: 1060px) {
+  .rail {
+    display: block;
+    position: sticky; top: 32px;
+    font-family: var(--mono); font-size: 12.5px;
+    padding-top: 8px;
+  }
+  .rail ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+  .rail a {
+    color: var(--muted); text-decoration: none;
+    display: grid; grid-template-columns: 22px 1fr; gap: 6px;
+    border-left: 2px solid transparent; padding-left: 10px; margin-left: -12px;
+  }
+  .rail a:hover { color: var(--ink); border-left-color: var(--accent); }
+  .rail a b { color: var(--accent); font-weight: 500; }
+}
+
+/* ---------- article ---------- */
+article { display: grid; gap: 56px; padding-top: 56px; min-width: 0; }
+section { display: grid; gap: 18px; scroll-margin-top: 24px; min-width: 0; }
+
+h2 {
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 31px;
+  line-height: 1.15;
+  letter-spacing: -.015em;
+  margin: 0;
+  text-wrap: balance;
+}
+h2 .num {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent);
+  display: block;
+  margin-bottom: 8px;
+  letter-spacing: .1em;
+}
+h3 {
+  font-family: var(--sans);
+  font-weight: 600;
+  font-size: 16px;
+  letter-spacing: .01em;
+  margin: 12px 0 -6px;
+}
+p { margin: 0; max-width: 66ch; }
+a { color: var(--accent); }
+strong { font-weight: 600; }
+code {
+  font-family: var(--mono);
+  font-size: .88em;
+  background: var(--surface-2);
+  padding: .12em .38em;
+  border-radius: 4px;
+}
+
+ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 8px; max-width: 66ch; }
+ul.plain li::marker { color: var(--accent); }
+
+/* ---------- figures ---------- */
+.figure { display: grid; gap: 12px; margin: 6px 0; min-width: 0; }
+.figscroll { overflow-x: auto; padding: 4px 0 8px; }
+.caption {
+  font-family: var(--mono); font-size: 12.5px; line-height: 1.55;
+  color: var(--muted); max-width: 70ch;
+}
+.caption b { color: var(--ink); font-weight: 500; }
+
+/* graph svg */
+.gsvg { display: block; width: 100%; height: auto; }
+.e  { stroke: var(--line); stroke-width: 1.7; fill: none; }
+.e.tree { stroke: var(--accent); stroke-width: 2.6; }
+.e.back { stroke: var(--hot); stroke-width: 2.6; stroke-dasharray: 5 3; }
+.e.cross{ stroke: var(--muted); stroke-dasharray: 2 3; }
+.nd { fill: var(--surface); stroke: var(--line); stroke-width: 1.7; }
+.nd.a { fill: var(--accent-2); stroke: var(--accent); stroke-width: 2.3; }
+.nd.h { fill: var(--hot-2);    stroke: var(--hot);    stroke-width: 2.3; }
+.nd.o { fill: var(--ok-2);     stroke: var(--ok);     stroke-width: 2.3; }
+.nl { font-family: var(--mono); font-size: 12px; font-weight: 500; fill: var(--ink); text-anchor: middle; dominant-baseline: central; }
+.an { font-family: var(--mono); font-size: 10.5px; fill: var(--muted); }
+.an.a { fill: var(--accent); }
+.an.h { fill: var(--hot); }
+.an.o { fill: var(--ok); }
+.arrowhead { fill: var(--line); }
+
+/* expansion bars */
+.bars { display: grid; gap: 7px; width: 100%; max-width: 520px; }
+.bar { display: grid; grid-template-columns: 92px minmax(0,1fr) 78px; gap: 10px; align-items: center; }
+.bar .who { font-family: var(--mono); font-size: 12px; color: var(--ink); }
+.bar .track { height: 20px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
+.bar .fill { height: 100%; background: var(--hot); border-radius: 4px; }
+.bar .fill.ok { background: var(--ok); }
+.bar .num { font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); text-align: right; }
+
+/* ascii grid */
+.gridart {
+  font-family: var(--mono); font-size: 13px; line-height: 1.35;
+  color: var(--muted); background: var(--code-bg);
+  border: 1px solid var(--line); border-radius: 8px;
+  padding: 14px 18px; width: max-content;
+}
+.gridart b { color: var(--accent); font-weight: 600; }
+.gridart i { color: var(--hot); font-style: normal; }
+
+/* ---------- callout ---------- */
+.note {
+  border-left: 3px solid var(--accent);
+  background: var(--surface);
+  padding: 16px 20px;
+  border-radius: 0 8px 8px 0;
+  display: grid; gap: 8px;
+  box-shadow: var(--shadow);
+}
+.note.warn { border-left-color: var(--hot); }
+.note .label {
+  font-family: var(--mono); font-size: 11px; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--accent);
+}
+.note.warn .label { color: var(--hot); }
+.note p { font-size: 16px; }
+
+/* ---------- table ---------- */
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 15px; }
+th, td { text-align: left; padding: 11px 16px; border-bottom: 1px solid var(--line-soft); }
+thead th {
+  font-family: var(--mono); font-size: 11px; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--muted); font-weight: 500;
+  background: var(--surface-2); border-bottom: 1px solid var(--line);
+}
+tbody tr:last-child td { border-bottom: 0; }
+td.op { font-family: var(--mono); font-size: 13.5px; }
+td.numeric { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+.chip {
+  display: inline-block;
+  font-family: var(--mono); font-size: 12px; font-weight: 500;
+  padding: 2px 9px; border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.chip.fast { background: var(--ok-2);  color: var(--ok); }
+.chip.slow { background: var(--hot-2); color: var(--hot); }
+.chip.mid  { background: var(--accent-2); color: var(--accent); }
+
+/* ---------- code ---------- */
+.codeblock {
+  background: var(--code-bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.codeblock .filename {
+  font-family: var(--mono); font-size: 11.5px; letter-spacing: .08em;
+  color: var(--muted);
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+  display: flex; justify-content: space-between; gap: 12px;
+}
+.codeblock pre { margin: 0; padding: 18px 16px; overflow-x: auto; }
+.codeblock code {
+  font-family: var(--mono); font-size: 13.5px; line-height: 1.7;
+  background: none; padding: 0; color: var(--ink);
+  display: block; white-space: pre;
+}
+.c  { color: var(--muted); font-style: italic; }
+.k  { color: var(--accent); font-weight: 500; }
+.s  { color: var(--hot); }
+.n  { color: var(--ok); }
+.f  { font-weight: 600; }
+.hl { background: var(--accent-2); border-radius: 3px; padding: 1px 3px; }
+
+/* ---------- drills ---------- */
+.drills { display: grid; gap: 10px; counter-reset: drill; }
+.drill {
+  display: grid; grid-template-columns: 30px 1fr; gap: 14px;
+  padding: 14px 18px 14px 14px;
+  background: var(--surface); border: 1px solid var(--line-soft); border-radius: 8px;
+}
+.drill::before {
+  counter-increment: drill; content: counter(drill, decimal-leading-zero);
+  font-family: var(--mono); font-size: 12px; color: var(--accent); padding-top: 4px;
+}
+.drill b { font-weight: 600; }
+.drill span { display: block; color: var(--muted); font-size: 15px; }
+
+footer {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--line);
+  padding-top: 22px; margin-top: 16px;
+  font-family: var(--mono); font-size: 12.5px; color: var(--muted);
+}
+</style>
+
+<div class="shell">
+
+  <header class="masthead">
+    <p class="eyebrow">Algorithms · 04 &nbsp;·&nbsp; Series part 10</p>
+    <h1>What a walk <em>tells</em> you</h1>
+    <p class="standfirst">Part 06 walked the graph. This is what gets built on the walk — the structure hiding inside a DFS, the shortest paths Dijkstra gets wrong, and the cheapest way to connect everything.</p>
+    <div class="meta">
+      <span>~22 min read</span>
+      <span>Python 3</span>
+      <span>runnable: graph_algorithms.py</span>
+      <a href="https://claude.ai/code/artifact/1ac396d8-70bd-407e-a349-63099b90e8e3">← 06: graphs</a>
+      <a href="https://claude.ai/code/artifact/5e61f692-267e-4381-894c-428074e634e3">← 07: search</a>
+      <a href="https://claude.ai/code/artifact/74379e7e-aa85-4e53-94de-f8e891fef3a4">← 09: recursion</a>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="Sections">
+    <ol>
+      <li><a href="#past"><b>01</b> Past the basics</a></li>
+      <li><a href="#times"><b>02</b> DFS has structure</a></li>
+      <li><a href="#topo"><b>03</b> Topological sort ×2</a></li>
+      <li><a href="#scc"><b>04</b> Strong components</a></li>
+      <li><a href="#bellman"><b>05</b> Negative weights</a></li>
+      <li><a href="#floyd"><b>06</b> All pairs</a></li>
+      <li><a href="#astar"><b>07</b> A*</a></li>
+      <li><a href="#mst"><b>08</b> Spanning trees</a></li>
+      <li><a href="#grids"><b>09</b> Colouring and grids</a></li>
+      <li><a href="#choose"><b>10</b> Choosing</a></li>
+      <li><a href="#traps"><b>11</b> Traps</a></li>
+      <li><a href="#drills"><b>12</b> Drills</a></li>
+    </ol>
+  </nav>
+
+  <article>
+
+    <!-- 01 -->
+    <section id="past">
+      <h2><span class="num">01</span>Past the basics</h2>
+      <p>Part 06 covered the structure and the two walks. It named several algorithms in passing and moved on. This page is those algorithms.</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Part 06 covered</th><th>This page</th></tr></thead>
+          <tbody>
+            <tr><td>DFS / BFS traversal</td><td>What DFS's <em>timestamps</em> reveal</td></tr>
+            <tr><td>Kahn's topological sort</td><td>The DFS version, and when each wins</td></tr>
+            <tr><td>Cycle detection</td><td>Strongly connected components</td></tr>
+            <tr><td>Dijkstra</td><td>Bellman–Ford, Floyd–Warshall, A*</td></tr>
+            <tr><td>Union-find</td><td>Kruskal and Prim</td></tr>
+            <tr><td>Connected components</td><td>2-colouring, flood fill</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>One theme runs through all of it: <strong>the traversal was never the point.</strong> DFS and BFS are scaffolding. What matters is what you record while walking — times, parents, distances, component ids — and every algorithm below is a different choice of what to write down.</p>
+      <div class="note">
+        <span class="label">The companion imports part 06</span>
+        <p><code>graph_algorithms.py</code> starts with <code>from graph import Graph, UnionFind, dijkstra</code>. Run it from the same directory. The structure was already built; this is only new algorithms over it.</p>
+      </div>
+    </section>
+
+    <!-- 02 -->
+    <section id="times">
+      <h2><span class="num">02</span>DFS has structure</h2>
+      <p>Record two numbers per vertex — the clock tick when you <em>enter</em> it and the tick when you <em>leave</em> — and DFS stops being a way to visit things and becomes an analysis.</p>
+      <p>With those times, every edge falls into exactly one of four classes, and each class means something concrete:</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Edge type</th><th>Points to…</th><th>What it means</th></tr></thead>
+          <tbody>
+            <tr><td class="op">tree</td><td>An undiscovered vertex</td><td>The path you actually took</td></tr>
+            <tr><td class="op">back</td><td>An ancestor <em>still open</em></td><td><strong>A cycle</strong></td></tr>
+            <tr><td class="op">forward</td><td>A finished descendant</td><td>A shortcut down your own subtree</td></tr>
+            <tr><td class="op">cross</td><td>A finished vertex elsewhere</td><td>A link into an explored branch</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="figure">
+        <div class="figscroll">
+          <svg class="gsvg" viewBox="0 0 480 250" style="max-width:520px" role="img" aria-label="A directed graph with tree edges and two back edges marked">
+            <defs>
+              <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+                <path class="arrowhead" d="M0,0 L7,3 L0,6 z"/>
+              </marker>
+            </defs>
+            <line class="e tree" x1="72" y1="55" x2="152" y2="55" marker-end="url(#ah)"/>
+            <line class="e tree" x1="172" y1="72" x2="205" y2="122" marker-end="url(#ah)"/>
+            <line class="e tree" x1="185" y1="60" x2="290" y2="88" marker-end="url(#ah)"/>
+            <line class="e back" x1="205" y1="145" x2="72" y2="72" marker-end="url(#ah)"/>
+            <line class="e tree" x1="222" y1="160" x2="290" y2="196" marker-end="url(#ah)"/>
+            <line class="e tree" x1="316" y1="100" x2="380" y2="130" marker-end="url(#ah)"/>
+            <line class="e tree" x1="398" y1="148" x2="398" y2="180" marker-end="url(#ah)"/>
+            <line class="e back" x1="380" y1="196" x2="316" y2="118" marker-end="url(#ah)"/>
+            <circle class="nd a" cx="55" cy="55" r="19"/><text class="nl" x="55" y="55">a</text>
+            <circle class="nd a" cx="170" cy="55" r="19"/><text class="nl" x="170" y="55">b</text>
+            <circle class="nd a" cx="212" cy="140" r="19"/><text class="nl" x="212" y="140">c</text>
+            <circle class="nd o" cx="305" cy="210" r="19"/><text class="nl" x="305" y="210">g</text>
+            <circle class="nd h" cx="305" cy="95" r="19"/><text class="nl" x="305" y="95">d</text>
+            <circle class="nd h" cx="398" cy="135" r="19"/><text class="nl" x="398" y="135">e</text>
+            <circle class="nd h" cx="398" cy="198" r="19"/><text class="nl" x="398" y="198">f</text>
+            <text class="an h" x="96" y="112">back edge &#8594; cycle</text>
+            <text class="an h" x="322" y="176">back</text>
+            <text class="an a" x="30" y="28">teal: one SCC</text>
+            <text class="an h" x="292" y="66">orange: another</text>
+          </svg>
+        </div>
+        <p class="caption">Two back edges, so two cycles: <b>c &#8594; a</b> closes a-b-c, and <b>f &#8594; d</b> closes d-e-f. Every other edge is a tree edge. <code>g</code> is reachable but on no cycle. Those colours are §04's answer, visible before we compute it.</p>
+      </div>
+      <div class="codeblock">
+        <div class="filename"><span>dfs_times</span><span>the classification, in the recursion</span></div>
+        <pre><code><span class="k">def</span> <span class="f">visit</span>(u):
+    clock[<span class="n">0</span>] += <span class="n">1</span>
+    discovered[u] = clock[<span class="n">0</span>]
+    <span class="k">for</span> v, _ <span class="k">in</span> graph.neighbours(u):
+        <span class="k">if</span> v <span class="k">not</span> <span class="k">in</span> discovered:
+            edge_type[(u, v)] = <span class="s">"tree"</span>
+            visit(v)
+        <span class="k">elif</span> v <span class="k">not</span> <span class="k">in</span> finished:
+            edge_type[(u, v)] = <span class="hl">"back"</span>      <span class="c"># still open = ancestor = CYCLE</span>
+        <span class="k">elif</span> discovered[u] &lt; discovered[v]:
+            edge_type[(u, v)] = <span class="s">"forward"</span>
+        <span class="k">else</span>:
+            edge_type[(u, v)] = <span class="s">"cross"</span>
+    clock[<span class="n">0</span>] += <span class="n">1</span>
+    finished[u] = clock[<span class="n">0</span>]</code></pre>
+      </div>
+      <p>Part 06's white/grey/black colouring was this same idea in disguise. "Grey" was exactly "discovered but not finished" — an ancestor on the current path. The timestamps just make it a number instead of a flag, and numbers let you do more.</p>
+    </section>
+
+    <!-- 03 -->
+    <section id="topo">
+      <h2><span class="num">03</span>Topological sort, twice</h2>
+      <p>Part 06 used <strong>Kahn's algorithm</strong>: repeatedly take a vertex with no remaining prerequisites. Here is the other standard method, which falls out of §02 for free.</p>
+      <div class="codeblock">
+        <div class="filename"><span>topological_sort_dfs</span><span>reverse the finish times</span></div>
+        <pre><code><span class="k">def</span> <span class="f">topological_sort_dfs</span>(graph):
+    _, finished, edge_type = dfs_times(graph)
+    <span class="k">if</span> <span class="s">"back"</span> <span class="k">in</span> edge_type.values():
+        <span class="k">return</span> <span class="k">None</span>                       <span class="c"># a cycle: no order exists</span>
+    <span class="k">return</span> <span class="k">sorted</span>(graph.vertices, key=<span class="k">lambda</span> v: -finished[v])</code></pre>
+      </div>
+      <p>Why it works: a vertex only finishes <em>after</em> everything reachable from it has finished. So the last vertex to finish can depend on nothing unfinished — it belongs first. Reverse finish order is a valid topological order, always.</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th></th><th>Kahn's (part 06)</th><th>DFS finish times</th></tr></thead>
+          <tbody>
+            <tr><td class="op">Cost</td><td><span class="chip fast">O(V + E)</span></td><td><span class="chip fast">O(V + E)</span></td></tr>
+            <tr><td class="op">Uses</td><td>A queue and in-degrees</td><td>Recursion, or an explicit stack</td></tr>
+            <tr><td class="op">Cycle report</td><td>Output is short</td><td>A back edge exists</td></tr>
+            <tr><td class="op">Bonus</td><td>Detects <em>which</em> vertices are stuck</td><td>Free if you're already running DFS</td></tr>
+            <tr><td class="op">Parallelism</td><td>Everything at in-degree 0 can run <strong>now</strong></td><td>Not exposed</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>That last row is the practical tiebreaker. A build system wants Kahn's, because "every vertex currently at in-degree zero" is precisely the set of jobs it can dispatch in parallel right now. If you only need <em>an</em> order, either is fine.</p>
+    </section>
+
+    <!-- 04 -->
+    <section id="scc">
+      <h2><span class="num">04</span>Strongly connected components</h2>
+      <p>In an undirected graph, "connected" is simple. In a directed one it splits in two: <strong>weakly</strong> connected ignores arrow direction; <strong>strongly</strong> connected respects it. An SCC is a maximal set of vertices that can all reach each other — a cycle, or several cycles fused together.</p>
+      <div class="codeblock">
+        <div class="filename"><span>from the demo</span><span>Tarjan, one DFS pass</span></div>
+        <pre><code>edges: a-&gt;b b-&gt;c c-&gt;a   b-&gt;d d-&gt;e e-&gt;f f-&gt;d   c-&gt;g
+
+  component 0: ['a', 'b', 'c']  &lt;- mutually reachable
+  component 1: ['d', 'e', 'f']  &lt;- mutually reachable
+  component 2: ['g']
+
+condensation: [(0, 1), (0, 2)]</code></pre>
+      </div>
+      <p><strong>Tarjan's algorithm</strong> finds them all in a single DFS. For each vertex it tracks <code>low</code> — the oldest vertex reachable from that vertex's subtree using at most one back edge. When a vertex's <code>low</code> equals its own index, it is the <em>root</em> of an SCC, and everything sitting above it on the stack belongs to that component.</p>
+      <div class="codeblock">
+        <div class="filename"><span>tarjan_scc</span><span>low-link, and the stack that holds the component</span></div>
+        <pre><code><span class="k">def</span> <span class="f">visit</span>(u):
+    index_of[u] = low[u] = counter[<span class="n">0</span>]
+    counter[<span class="n">0</span>] += <span class="n">1</span>
+    stack.append(u); on_stack.add(u)
+
+    <span class="k">for</span> v, _ <span class="k">in</span> graph.neighbours(u):
+        <span class="k">if</span> v <span class="k">not</span> <span class="k">in</span> index_of:
+            visit(v)
+            low[u] = <span class="k">min</span>(low[u], low[v])         <span class="c"># inherit from the subtree</span>
+        <span class="k">elif</span> v <span class="k">in</span> on_stack:
+            low[u] = <span class="k">min</span>(low[u], index_of[v])    <span class="c"># back edge INTO our SCC</span>
+
+    <span class="k">if</span> low[u] == index_of[u]:                  <span class="c"># u is an SCC root</span>
+        component = []
+        <span class="k">while</span> <span class="k">True</span>:
+            w = stack.pop()
+            on_stack.discard(w)
+            component.append(w)
+            <span class="k">if</span> w == u:
+                <span class="k">break</span>
+        components.append(component)</code></pre>
+      </div>
+      <p>The <code>on_stack</code> check is the subtle line. An edge to an already-visited vertex only tells you something about <em>your</em> component if that vertex is still on the stack. If it has been popped, it belongs to a finished component and cannot reach back to you.</p>
+
+      <h3>The condensation is always a DAG</h3>
+      <p>Collapse every SCC into a single node and the result is guaranteed acyclic — if two components had a cycle between them they would be one component. That's the payoff:</p>
+      <ul class="plain">
+        <li><strong>Any directed graph becomes a DAG</strong> once its cycles are contracted, so topological sort and DAG dynamic programming become available on graphs that had cycles.</li>
+        <li><strong>Deadlock detection.</strong> An SCC of size &gt; 1 in a wait-for graph is a set of processes waiting on each other.</li>
+        <li><strong>2-SAT</strong> is solved entirely by SCCs: a variable and its negation in the same component means unsatisfiable.</li>
+        <li><strong>Circular dependencies.</strong> Not just "a cycle exists" but <em>exactly which</em> modules are tangled together.</li>
+      </ul>
+    </section>
+
+    <!-- 05 -->
+    <section id="bellman">
+      <h2><span class="num">05</span>Where Dijkstra is wrong</h2>
+      <p>Part 06 warned that Dijkstra needs non-negative weights. Here is what "needs" actually means — not a crash, but a confident wrong answer:</p>
+      <div class="codeblock">
+        <div class="filename"><span>from the demo</span><span>three edges, one of them negative</span></div>
+        <pre><code>A-&gt;B = 1    A-&gt;C = 2    C-&gt;B = -2
+
+Dijkstra says     dist(B) = 1
+Bellman-Ford says dist(B) = 0    &lt;- correct: A-&gt;C-&gt;B = 2 - 2 = 0</code></pre>
+      </div>
+      <p>Dijkstra pops B at cost 1, marks it <strong>settled</strong>, and never looks at it again. It reaches C afterwards, discovers the −2 edge, and skips B because settled vertices are final. The whole algorithm rests on "adding an edge can only make a path more expensive" — and a negative edge is exactly the case where that's false.</p>
+
+      <h3>Bellman–Ford assumes nothing</h3>
+      <div class="codeblock">
+        <div class="filename"><span>bellman_ford</span><span>O(V · E) — relax everything, V−1 times</span></div>
+        <pre><code>distance = {v: math.inf <span class="k">for</span> v <span class="k">in</span> graph.vertices}
+distance[start] = <span class="n">0</span>
+
+<span class="k">for</span> _ <span class="k">in</span> <span class="k">range</span>(<span class="k">len</span>(graph.vertices) - <span class="n">1</span>):     <span class="c"># V-1 passes</span>
+    changed = <span class="k">False</span>
+    <span class="k">for</span> u, v, w <span class="k">in</span> edges:                   <span class="c"># EVERY edge, every pass</span>
+        <span class="k">if</span> distance[u] + w &lt; distance[v]:
+            distance[v] = distance[u] + w
+            changed = <span class="k">True</span>
+    <span class="k">if</span> <span class="k">not</span> changed:
+        <span class="k">break</span>                              <span class="c"># settled early</span>
+
+<span class="k">for</span> u, v, w <span class="k">in</span> edges:                       <span class="c"># the detection pass</span>
+    <span class="k">if</span> distance[u] + w &lt; distance[v]:
+        <span class="k">return</span> <span class="k">None</span>, parent, <span class="k">True</span>            <span class="c"># NEGATIVE CYCLE</span></code></pre>
+      </div>
+      <p>Why V−1 passes suffice: any shortest path has at most V−1 edges (more would repeat a vertex). After pass <em>k</em>, every shortest path using <em>k</em> edges is correct. So V−1 passes settles all of them — no ordering, no priority queue, no assumptions.</p>
+
+      <h3>Negative cycles, and why they end the question</h3>
+      <div class="codeblock">
+        <div class="filename"><span>from the demo</span><span>a loop that pays you to go round</span></div>
+        <pre><code>A-&gt;B = 1   B-&gt;C = -3   C-&gt;A = 1     (loop weight = -1)
+
+negative cycle detected: True</code></pre>
+      </div>
+      <p>Each lap costs −1, so you can make any path arbitrarily cheap by going round again. "Shortest path" stops being a well-defined question, and the honest answer is to say so rather than return a number. The V-th pass still improving something is the proof — after V−1 passes nothing legitimate can still change.</p>
+      <div class="note">
+        <span class="label">Where negative edges come from</span>
+        <p>They sound artificial until you meet currency arbitrage: take the negative log of each exchange rate and a profitable trading loop becomes a negative cycle. Bellman–Ford finding one <em>is</em> the arbitrage detector. Same for any model with rebates, refunds, or energy gained.</p>
+      </div>
+    </section>
+
+    <!-- 06 -->
+    <section id="floyd">
+      <h2><span class="num">06</span>All pairs: Floyd–Warshall</h2>
+      <p>Sometimes you don't want one source — you want the distance between <em>every</em> pair. Five lines, three nested loops:</p>
+      <div class="codeblock">
+        <div class="filename"><span>floyd_warshall</span><span>O(V³), and the outer loop is the clever one</span></div>
+        <pre><code><span class="k">for</span> k <span class="k">in</span> <span class="k">range</span>(n):                <span class="c"># k = allowed WAYPOINT</span>
+    <span class="k">for</span> i <span class="k">in</span> <span class="k">range</span>(n):
+        <span class="k">for</span> j <span class="k">in</span> <span class="k">range</span>(n):
+            <span class="k">if</span> dist[i][k] + dist[k][j] &lt; dist[i][j]:
+                dist[i][j] = dist[i][k] + dist[k][j]</code></pre>
+      </div>
+      <p>The outer loop is not "for each vertex" — it's <em>for each vertex now permitted as an intermediate stop</em>. After iteration k, <code>dist[i][j]</code> holds the best route from i to j using only vertices 0…k as waypoints. Grow k to V and every possible route has been considered.</p>
+      <p>Getting the loop order wrong — putting k innermost — silently produces wrong answers, and it's the classic implementation bug.</p>
+      <div class="codeblock">
+        <div class="filename"><span>from the demo</span><span>A→B 3 · A→C 8 · B→C 2 · B→D 5 · C→D 1 · D→A 2</span></div>
+        <pre><code>       A    B    C    D
+  A    0    3    5    6
+  B    5    0    2    3
+  C    3    6    0    1
+  D    2    5    7    0
+
+A-&gt;C is 5, not the direct 8: A-&gt;B-&gt;C costs 3+2.
+A-&gt;D is 6: A-&gt;B-&gt;C-&gt;D costs 3+2+1.</code></pre>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Question</th><th>Algorithm</th><th>Cost</th><th>Negative edges?</th></tr></thead>
+          <tbody>
+            <tr><td>One source, unweighted</td><td class="op">BFS</td><td><span class="chip fast">O(V+E)</span></td><td>n/a</td></tr>
+            <tr><td>One source, non-negative</td><td class="op">Dijkstra</td><td><span class="chip mid">O((V+E) log V)</span></td><td><strong>No</strong></td></tr>
+            <tr><td>One source, any weights</td><td class="op">Bellman–Ford</td><td><span class="chip slow">O(V·E)</span></td><td>Yes, detects cycles</td></tr>
+            <tr><td>All pairs, sparse</td><td class="op">Dijkstra × V</td><td><span class="chip mid">O(V·E log V)</span></td><td>No</td></tr>
+            <tr><td>All pairs, dense</td><td class="op">Floyd–Warshall</td><td><span class="chip slow">O(V³)</span></td><td>Yes</td></tr>
+            <tr><td>One target, with a hint</td><td class="op">A*</td><td>Dijkstra, guided</td><td>No</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 07 -->
+    <section id="astar">
+      <h2><span class="num">07</span>A*: Dijkstra, aimed</h2>
+      <p>Dijkstra expands outward evenly in every direction, like ripples. If you know roughly <em>where</em> the goal is, that's wasted work — most of those ripples travel away from it.</p>
+      <p>A* changes exactly one thing: the priority. Instead of ordering the heap by cost-so-far, order it by <strong>cost-so-far plus an estimate of what remains</strong>.</p>
+      <div class="codeblock">
+        <div class="filename"><span>the entire difference</span><span>one term added to the key</span></div>
+        <pre><code><span class="c"># Dijkstra</span>
+heapq.heappush(heap, (cost + <span class="n">1</span>, nxt))
+
+<span class="c"># A*</span>
+heapq.heappush(heap, (cost + <span class="n">1</span> + <span class="hl">manhattan(nxt, goal)</span>, cost + <span class="n">1</span>, nxt))
+
+
+<span class="k">def</span> <span class="f">manhattan</span>(a, b):
+    <span class="s">"""Straight-line distance ignoring walls."""</span>
+    <span class="k">return</span> <span class="k">abs</span>(a[<span class="n">0</span>] - b[<span class="n">0</span>]) + <span class="k">abs</span>(a[<span class="n">1</span>] - b[<span class="n">1</span>])</code></pre>
+      </div>
+      <div class="figure">
+        <div class="figscroll">
+          <div class="gridart"><b>S</b>...........<br>...####.....<br>...#........<br>...#...####.<br>...#...#....<br>.......#....<br>####...#....<br>....##.#....<br>....#..#....<br>....#..#....<br>....#.......<br>...........<b>G</b></div>
+        </div>
+        <div class="bars">
+          <div class="bar"><span class="who">Dijkstra</span><span class="track"><span class="fill" style="width:100%"></span></span><span class="num">104 cells</span></div>
+          <div class="bar"><span class="who">A*</span><span class="track"><span class="fill ok" style="width:63.5%"></span></span><span class="num">66 cells</span></div>
+        </div>
+        <p class="caption">Both find the same optimal path of cost <b>22</b>. A* examines <b>37% fewer cells</b> — and on a large open map the gap is far wider, because Dijkstra's wasted work grows with the area it sweeps.</p>
+      </div>
+
+      <h3>The heuristic must not overestimate</h3>
+      <p>A* is only guaranteed to find the true optimum if the estimate is <strong>admissible</strong> — it never claims the remaining distance is more than it really is. Manhattan distance ignoring walls qualifies: walls can only make the real path longer, so the estimate is always a lower bound.</p>
+      <ul class="plain">
+        <li><strong>Heuristic = 0</strong> → A* is exactly Dijkstra. Correct, and no faster.</li>
+        <li><strong>Heuristic = the true distance</strong> → A* walks straight to the goal with no wasted expansion.</li>
+        <li><strong>Heuristic overestimates</strong> → fast, but it may return a suboptimal path. Sometimes an acceptable trade; never an accident you want.</li>
+      </ul>
+      <div class="note">
+        <span class="label">The line of the family</span>
+        <p>BFS is Dijkstra with all weights equal. Dijkstra is A* with a zero heuristic. They are one algorithm with three settings — a priority queue, and a choice about what to put in the key. Recognising that is worth more than memorising three pseudocodes.</p>
+      </div>
+    </section>
+
+    <!-- 08 -->
+    <section id="mst">
+      <h2><span class="num">08</span>Minimum spanning trees</h2>
+      <p>A different question from shortest path, and people conflate them. Not "what's the cheapest route from A to F" but <strong>"what's the cheapest set of edges that keeps everything connected?"</strong> — laying cable, building a road network, clustering.</p>
+      <p>An MST always has exactly <strong>V−1 edges</strong> and never contains a cycle, which is why it's a tree.</p>
+
+      <h3>Kruskal — sort globally, join forests</h3>
+      <div class="codeblock">
+        <div class="filename"><span>kruskal</span><span>union-find does the cycle test</span></div>
+        <pre><code>edges = <span class="k">sorted</span>(all_edges)          <span class="c"># cheapest first</span>
+uf = UnionFind(graph.vertices)
+
+<span class="k">for</span> weight, u, v <span class="k">in</span> edges:
+    <span class="k">if</span> uf.union(u, v):            <span class="c"># False => already connected => a CYCLE</span>
+        chosen.append((u, v, weight))
+        total += weight</code></pre>
+      </div>
+      <p>Part 06 built <code>UnionFind</code> and this is what it was for. <code>union()</code> returning <code>False</code> is not an error to handle — it <em>is</em> the cycle test, in effectively O(1).</p>
+
+      <h3>Prim — grow one tree outward</h3>
+      <div class="codeblock">
+        <div class="filename"><span>prim</span><span>Dijkstra's shape, different key</span></div>
+        <pre><code><span class="k">while</span> heap <span class="k">and</span> <span class="k">len</span>(inside) &lt; <span class="k">len</span>(graph.vertices):
+    weight, u, v = heapq.heappop(heap)     <span class="c"># cheapest edge LEAVING the tree</span>
+    <span class="k">if</span> v <span class="k">in</span> inside:
+        <span class="k">continue</span>                       <span class="c"># stale entry — same lazy deletion</span>
+    inside.add(v)
+    chosen.append((u, v, weight))
+    <span class="k">for</span> nxt, w <span class="k">in</span> graph.neighbours(v):
+        <span class="k">if</span> nxt <span class="k">not</span> <span class="k">in</span> inside:
+            heapq.heappush(heap, (w, v, nxt))
+
+<span class="c"># Dijkstra keys on (cost_so_far + weight). Prim keys on weight alone.</span>
+<span class="c"># That one difference is the whole difference between the two.</span></code></pre>
+      </div>
+      <div class="codeblock">
+        <div class="filename"><span>from the demo</span><span>part 06's road map, rewired</span></div>
+        <pre><code>Kruskal  [('B','C',1), ('A','C',2), ('D','E',2), ('E','F',3), ('B','D',5)]
+         total 13
+Prim     [('A','C',2), ('C','B',1), ('B','D',5), ('D','E',2), ('E','F',3)]
+         total 13
+
+same total: True     5 edges for 6 vertices — always V-1</code></pre>
+      </div>
+      <p>Different edge order, identical cost. Both are greedy and both are provably optimal, because of the <strong>cut property</strong>: for any way of splitting the vertices into two groups, the cheapest edge crossing that split must belong to some MST. Kruskal and Prim just find those edges in different orders.</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th></th><th>Kruskal</th><th>Prim</th></tr></thead>
+          <tbody>
+            <tr><td class="op">Cost</td><td class="op">O(E log E)</td><td class="op">O(E log V)</td></tr>
+            <tr><td class="op">Needs</td><td>Union-find</td><td>A heap</td></tr>
+            <tr><td class="op">Works on</td><td>A global edge list</td><td>Adjacency</td></tr>
+            <tr><td class="op">Better when</td><td>Sparse graphs</td><td>Dense graphs</td></tr>
+            <tr><td class="op">Handles disconnected</td><td>Yes — gives a forest</td><td>No — one component only</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 09 -->
+    <section id="grids">
+      <h2><span class="num">09</span>Colouring, and grids as graphs</h2>
+
+      <h3>Bipartite: can this be split in two?</h3>
+      <p>BFS, colouring each neighbour the opposite of the current vertex. A conflict means an <strong>odd-length cycle</strong> exists — which is exactly the condition for a graph <em>not</em> being 2-colourable.</p>
+      <div class="codeblock">
+        <div class="filename"><span>from the demo</span><span>the odd cycle is the obstruction</span></div>
+        <pre><code>4-cycle a-b-c-d-a   bipartite: True    {'a':0, 'b':1, 'c':0, 'd':1}
+3-cycle a-b-c-a     bipartite: False   &lt;- odd cycle, impossible</code></pre>
+      </div>
+      <p>Useful whenever a "these two can't be together" constraint set needs checking: conflict scheduling, team splitting, and job-to-worker matching, which is a bipartite graph by construction.</p>
+      <p>Two colours is easy — linear time. <strong>Three</strong> colours is NP-complete. That cliff between 2 and 3 is one of the sharper edges in all of algorithms.</p>
+
+      <h3>Grids are graphs that are never built</h3>
+      <p>Most grid problems — mazes, islands, flood fill, shortest path on a map — are graph problems where <em>no graph object exists</em>. Cells are vertices, adjacency is a rule computed on demand.</p>
+      <div class="codeblock">
+        <div class="filename"><span>flood_fill</span><span>BFS on an implicit graph</span></div>
+        <pre><code>frontier = deque([start])
+grid[start[<span class="n">0</span>]][start[<span class="n">1</span>]] = fill
+<span class="k">while</span> frontier:
+    r, c = frontier.popleft()
+    <span class="k">for</span> nr, nc <span class="k">in</span> ((r-<span class="n">1</span>, c), (r+<span class="n">1</span>, c), (r, c-<span class="n">1</span>), (r, c+<span class="n">1</span>)):
+        <span class="k">if</span> in_bounds(nr, nc) <span class="k">and</span> grid[nr][nc] == original:
+            grid[nr][nc] = fill        <span class="c"># marking the grid IS the visited set</span>
+            frontier.append((nr, nc))</code></pre>
+      </div>
+      <p>Note that no <code>visited</code> set appears. Overwriting the cell serves that purpose — the grid is both the data and the bookkeeping. That's the paint-bucket tool, "count the islands", and every maze solver, all one algorithm.</p>
+    </section>
+
+    <!-- 10 -->
+    <section id="choose">
+      <h2><span class="num">10</span>Choosing</h2>
+      <p>Almost every graph problem reduces to matching the question to one of these:</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>The question</th><th>The algorithm</th></tr></thead>
+          <tbody>
+            <tr><td>Can I get there at all?</td><td class="op">DFS or BFS</td></tr>
+            <tr><td>Fewest steps?</td><td class="op">BFS</td></tr>
+            <tr><td>Cheapest, non-negative weights?</td><td class="op">Dijkstra</td></tr>
+            <tr><td>Cheapest, and I know where the goal is?</td><td class="op">A*</td></tr>
+            <tr><td>Cheapest, negative weights possible?</td><td class="op">Bellman–Ford</td></tr>
+            <tr><td>Every pair, dense graph?</td><td class="op">Floyd–Warshall</td></tr>
+            <tr><td>Cheapest way to connect everything?</td><td class="op">Kruskal or Prim</td></tr>
+            <tr><td>Is there a cycle?</td><td class="op">DFS — look for a back edge</td></tr>
+            <tr><td>What order can I do these in?</td><td class="op">Topological sort</td></tr>
+            <tr><td>Which things are mutually dependent?</td><td class="op">Tarjan SCC</td></tr>
+            <tr><td>Are these two connected, repeatedly?</td><td class="op">Union-find</td></tr>
+            <tr><td>Can this split into two groups?</td><td class="op">2-colouring by BFS</td></tr>
+            <tr><td>How many separate regions?</td><td class="op">Components, or flood fill</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The hard part remains what part 06 said it was: deciding what a vertex is and what an edge is. Once the modelling is right, this table is a lookup.</p>
+    </section>
+
+    <!-- 11 -->
+    <section id="traps">
+      <h2><span class="num">11</span>Five traps</h2>
+
+      <h3>1. Dijkstra on negative weights</h3>
+      <p>No exception, no warning — a plausible wrong number. §05's example gets <code>dist(B) = 1</code> when the answer is 0. If weights can be negative, Bellman–Ford is not optional.</p>
+
+      <h3>2. Floyd–Warshall's loop order</h3>
+      <div class="codeblock">
+        <div class="filename"><span>k must be outermost</span><span>silently wrong otherwise</span></div>
+        <pre><code><span class="k">for</span> k: <span class="k">for</span> i: <span class="k">for</span> j:    <span class="c"># correct — k is the waypoint being ALLOWED</span>
+<span class="k">for</span> i: <span class="k">for</span> j: <span class="k">for</span> k:    <span class="c"># BROKEN — plausible output, wrong distances</span></code></pre>
+      </div>
+
+      <h3>3. Confusing MST with shortest path</h3>
+      <p>An MST minimises the <em>total</em> edge weight of the whole network. It does not contain shortest paths — the route between two vertices along the MST is frequently longer than their real shortest path. Different questions, different answers.</p>
+
+      <h3>4. Tarjan without the <code>on_stack</code> check</h3>
+      <p>An edge to a visited vertex updates your low-link <em>only</em> if that vertex is still on the stack. Skip the check and vertices from finished components get merged into yours, silently producing wrong components.</p>
+
+      <h3>5. An inadmissible A* heuristic</h3>
+      <div class="codeblock">
+        <div class="filename"><span>overestimating</span><span>fast, and no longer optimal</span></div>
+        <pre><code><span class="k">return</span> manhattan(a, b) * <span class="n">2</span>     <span class="c"># BROKEN — may overestimate, so A*</span>
+                               <span class="c"># can return a suboptimal path</span>
+<span class="k">return</span> manhattan(a, b)         <span class="c"># admissible on a 4-direction grid</span>
+
+<span class="c"># Diagonal movement allowed? Manhattan now OVERestimates.</span>
+<span class="c"># Use Chebyshev or Euclidean instead.</span></code></pre>
+      </div>
+    </section>
+
+    <!-- 12 -->
+    <section id="drills">
+      <h2><span class="num">12</span>Drills</h2>
+      <p>Name the algorithm before writing any code. If you can't, the modelling isn't finished — go back to what a vertex and an edge should be.</p>
+      <div class="drills">
+        <div class="drill"><div><b>Cheapest flights with at most k stops</b><span>Bellman–Ford, stopped after k+1 passes. The pass count IS the stop limit — that's why this isn't Dijkstra.</span></div></div>
+        <div class="drill"><div><b>Currency arbitrage</b><span>Negative log of each rate, then look for a negative cycle. A profitable loop and a negative cycle are the same object.</span></div></div>
+        <div class="drill"><div><b>Critical connections in a network</b><span>Bridges — edges whose removal disconnects the graph. Tarjan's low-link again, one condition changed.</span></div></div>
+        <div class="drill"><div><b>Course schedule II</b><span>Topological sort, returning the order rather than just feasibility.</span></div></div>
+        <div class="drill"><div><b>Connect all points at minimum cost</b><span>MST on a complete graph where edge weight is Manhattan distance. Prim wins here — the graph is dense.</span></div></div>
+        <div class="drill"><div><b>Sliding puzzle</b><span>A* where a vertex is an entire board state. The heuristic is the sum of tile distances from home.</span></div></div>
+      </div>
+      <div class="note">
+        <span class="label">Where the series stands</span>
+        <p>Ten parts: six structures, then search, sorting, recursion, and graph algorithms. The one large gap left in the core curriculum is <strong>dynamic programming</strong> — which part 09 already opened the door to, since memoising a recursion with overlapping subproblems <em>is</em> DP top-down. After that: greedy algorithms and how to tell when greed actually works, which §08's cut property is one instance of.</p>
+      </div>
+    </section>
+
+  </article>
+
+  <footer>graph_algorithms.html · algorithms 04 · series part 10 · run <code>python3 graph_algorithms.py</code></footer>
+
+</div>

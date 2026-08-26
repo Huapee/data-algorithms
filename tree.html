@@ -1,0 +1,927 @@
+<title>Trees and the Cost of Height</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+
+<style>
+/* ---------- tokens: light is the base, both dark states re-declare ---------- */
+:root {
+  --bg:        #EDF0EE;
+  --surface:   #FAFBF9;
+  --surface-2: #E2E8E5;
+  --ink:       #12201E;
+  --muted:     #576B67;
+  --line:      #C8D3CF;
+  --line-soft: #DDE4E1;
+  --accent:    #0B6E6A;
+  --accent-2:  #D3E7E4;
+  --hot:       #B4400C;
+  --hot-2:     #F5DFD2;
+  --ok:        #2E6B4F;
+  --ok-2:      #D7E8DE;
+  --code-bg:   #F3F6F4;
+  --shadow:    0 1px 2px rgba(18,32,30,.06), 0 8px 24px rgba(18,32,30,.05);
+
+  --sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --serif: "Fraunces", ui-serif, Georgia, "Times New Roman", serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg:        #0B1413;
+    --surface:   #111D1B;
+    --surface-2: #182724;
+    --ink:       #E5ECE9;
+    --muted:     #93A6A1;
+    --line:      #27403B;
+    --line-soft: #1C2E2B;
+    --accent:    #56D3C6;
+    --accent-2:  #10332F;
+    --hot:       #F09760;
+    --hot-2:     #38231A;
+    --ok:        #6FCB9B;
+    --ok-2:      #13301F;
+    --code-bg:   #0E1A18;
+    --shadow:    0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.28);
+  }
+}
+:root[data-theme="dark"] {
+  --bg:        #0B1413;
+  --surface:   #111D1B;
+  --surface-2: #182724;
+  --ink:       #E5ECE9;
+  --muted:     #93A6A1;
+  --line:      #27403B;
+  --line-soft: #1C2E2B;
+  --accent:    #56D3C6;
+  --accent-2:  #10332F;
+  --hot:       #F09760;
+  --hot-2:     #38231A;
+  --ok:        #6FCB9B;
+  --ok-2:      #13301F;
+  --code-bg:   #0E1A18;
+  --shadow:    0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.28);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 17px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+
+/* ---------- shell ---------- */
+.shell {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 24px 96px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 48px;
+}
+@media (min-width: 1060px) {
+  .shell { grid-template-columns: 200px minmax(0, 70ch); justify-content: center; align-items: start; }
+}
+
+/* ---------- masthead ---------- */
+.masthead { grid-column: 1 / -1; padding: 72px 0 40px; border-bottom: 1px solid var(--line); }
+.eyebrow {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin: 0 0 18px;
+}
+.masthead h1 {
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: clamp(46px, 8vw, 88px);
+  line-height: .95;
+  letter-spacing: -.02em;
+  margin: 0;
+  text-wrap: balance;
+}
+.masthead h1 em { font-style: italic; color: var(--accent); }
+.standfirst {
+  font-size: 20px;
+  line-height: 1.5;
+  color: var(--muted);
+  max-width: 54ch;
+  margin: 24px 0 0;
+}
+.meta {
+  display: flex; flex-wrap: wrap; gap: 10px;
+  margin: 28px 0 0;
+  font-family: var(--mono); font-size: 12px;
+}
+.meta span, .meta a {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 12px;
+  color: var(--muted);
+  text-decoration: none;
+}
+.meta a:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ---------- section rail ---------- */
+.rail { display: none; }
+@media (min-width: 1060px) {
+  .rail {
+    display: block;
+    position: sticky; top: 32px;
+    font-family: var(--mono); font-size: 12.5px;
+    padding-top: 8px;
+  }
+  .rail ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+  .rail a {
+    color: var(--muted); text-decoration: none;
+    display: grid; grid-template-columns: 22px 1fr; gap: 6px;
+    border-left: 2px solid transparent; padding-left: 10px; margin-left: -12px;
+  }
+  .rail a:hover { color: var(--ink); border-left-color: var(--accent); }
+  .rail a b { color: var(--accent); font-weight: 500; }
+}
+
+/* ---------- article ---------- */
+article { display: grid; gap: 56px; padding-top: 56px; min-width: 0; }
+section { display: grid; gap: 18px; scroll-margin-top: 24px; min-width: 0; }
+
+h2 {
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 31px;
+  line-height: 1.15;
+  letter-spacing: -.015em;
+  margin: 0;
+  text-wrap: balance;
+}
+h2 .num {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent);
+  display: block;
+  margin-bottom: 8px;
+  letter-spacing: .1em;
+}
+h3 {
+  font-family: var(--sans);
+  font-weight: 600;
+  font-size: 16px;
+  letter-spacing: .01em;
+  margin: 12px 0 -6px;
+}
+p { margin: 0; max-width: 66ch; }
+a { color: var(--accent); }
+strong { font-weight: 600; }
+code {
+  font-family: var(--mono);
+  font-size: .88em;
+  background: var(--surface-2);
+  padding: .12em .38em;
+  border-radius: 4px;
+}
+
+ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 8px; max-width: 66ch; }
+ul.plain li::marker { color: var(--accent); }
+
+/* ---------- figures ---------- */
+.figure { display: grid; gap: 12px; margin: 6px 0; min-width: 0; }
+.figscroll { overflow-x: auto; padding: 4px 0 8px; }
+.caption {
+  font-family: var(--mono); font-size: 12.5px; line-height: 1.55;
+  color: var(--muted); max-width: 70ch;
+}
+.caption b { color: var(--ink); font-weight: 500; }
+
+/* ---------- svg trees ---------- */
+.treefig { display: block; width: 100%; height: auto; }
+.treefig.narrow { max-width: 400px; }
+.pair { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.pair > svg { flex: 1 1 260px; min-width: 240px; max-width: 340px; }
+.pair .rotarrow { font-family: var(--mono); font-size: 13px; color: var(--hot); white-space: nowrap; }
+
+.e { stroke: var(--line); stroke-width: 1.6; fill: none; }
+.e.on { stroke: var(--accent); stroke-width: 2.6; }
+.e.faint { stroke: var(--line-soft); stroke-dasharray: 4 3; }
+.nd { fill: var(--surface); stroke: var(--line); stroke-width: 1.6; }
+.nd.on  { fill: var(--accent-2); stroke: var(--accent); stroke-width: 2.2; }
+.nd.hot { fill: var(--hot-2);    stroke: var(--hot);    stroke-width: 2.2; }
+.nd.ok  { fill: var(--ok-2);     stroke: var(--ok);     stroke-width: 2.2; }
+.nl { font-family: var(--mono); font-size: 13px; font-weight: 500; fill: var(--ink); text-anchor: middle; dominant-baseline: central; }
+.an { font-family: var(--mono); font-size: 10.5px; fill: var(--muted); }
+.an.a { fill: var(--accent); }
+.an.h { fill: var(--hot); }
+.an.o { fill: var(--ok); }
+
+/* ---------- callout ---------- */
+.note {
+  border-left: 3px solid var(--accent);
+  background: var(--surface);
+  padding: 16px 20px;
+  border-radius: 0 8px 8px 0;
+  display: grid; gap: 8px;
+  box-shadow: var(--shadow);
+}
+.note.warn { border-left-color: var(--hot); }
+.note .label {
+  font-family: var(--mono); font-size: 11px; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--accent);
+}
+.note.warn .label { color: var(--hot); }
+.note p { font-size: 16px; }
+
+/* ---------- table ---------- */
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 15px; }
+th, td { text-align: left; padding: 11px 16px; border-bottom: 1px solid var(--line-soft); }
+thead th {
+  font-family: var(--mono); font-size: 11px; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--muted); font-weight: 500;
+  background: var(--surface-2); border-bottom: 1px solid var(--line);
+}
+tbody tr:last-child td { border-bottom: 0; }
+td.op { font-family: var(--mono); font-size: 13.5px; }
+td.numeric { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+.chip {
+  display: inline-block;
+  font-family: var(--mono); font-size: 12px; font-weight: 500;
+  padding: 2px 9px; border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.chip.fast { background: var(--ok-2);  color: var(--ok); }
+.chip.slow { background: var(--hot-2); color: var(--hot); }
+.chip.mid  { background: var(--accent-2); color: var(--accent); }
+
+/* ---------- code ---------- */
+.codeblock {
+  background: var(--code-bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.codeblock .filename {
+  font-family: var(--mono); font-size: 11.5px; letter-spacing: .08em;
+  color: var(--muted);
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+  display: flex; justify-content: space-between; gap: 12px;
+}
+.codeblock pre { margin: 0; padding: 18px 16px; overflow-x: auto; }
+.codeblock code {
+  font-family: var(--mono); font-size: 13.5px; line-height: 1.7;
+  background: none; padding: 0; color: var(--ink);
+  display: block; white-space: pre;
+}
+.c  { color: var(--muted); font-style: italic; }
+.k  { color: var(--accent); font-weight: 500; }
+.s  { color: var(--hot); }
+.n  { color: var(--ok); }
+.f  { font-weight: 600; }
+.hl { background: var(--accent-2); border-radius: 3px; padding: 1px 3px; }
+
+/* ---------- drills ---------- */
+.drills { display: grid; gap: 10px; counter-reset: drill; }
+.drill {
+  display: grid; grid-template-columns: 30px 1fr; gap: 14px;
+  padding: 14px 18px 14px 14px;
+  background: var(--surface); border: 1px solid var(--line-soft); border-radius: 8px;
+}
+.drill::before {
+  counter-increment: drill; content: counter(drill, decimal-leading-zero);
+  font-family: var(--mono); font-size: 12px; color: var(--accent); padding-top: 4px;
+}
+.drill b { font-weight: 600; }
+.drill span { display: block; color: var(--muted); font-size: 15px; }
+
+footer {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--line);
+  padding-top: 22px; margin-top: 16px;
+  font-family: var(--mono); font-size: 12.5px; color: var(--muted);
+}
+</style>
+
+<div class="shell">
+
+  <header class="masthead">
+    <p class="eyebrow">Data Structures &amp; Algorithms · 05</p>
+    <h1>Order <em>and</em> speed, if you keep it short</h1>
+    <p class="standfirst">A hash table gave up order to get O(1). A sorted array keeps order but costs O(n) to insert into. A tree refuses to choose — as long as it stays balanced, which is the whole difficulty.</p>
+    <div class="meta">
+      <span>~20 min read</span>
+      <span>Python 3</span>
+      <span>runnable: tree.py</span>
+      <a href="https://claude.ai/code/artifact/26820759-e0f5-4a9b-aeb3-bc8fd4861344">← 01: arrays</a>
+      <a href="https://claude.ai/code/artifact/04d083ea-0837-42dc-92d3-e1ee09b6419a">← 02: linked lists</a>
+      <a href="https://claude.ai/code/artifact/5483e6ab-77ef-4edd-9978-4a485fe9bded">← 03: stacks &amp; queues</a>
+      <a href="https://claude.ai/code/artifact/8d1bba06-e66c-4f1c-ab52-029d2fda0899">← 04: hash tables</a>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="Sections">
+    <ol>
+      <li><a href="#why"><b>01</b> The order debt</a></li>
+      <li><a href="#anatomy"><b>02</b> Anatomy and height</a></li>
+      <li><a href="#invariant"><b>03</b> The BST invariant</a></li>
+      <li><a href="#searching"><b>04</b> Search and insert</a></li>
+      <li><a href="#traversal"><b>05</b> Four traversals</a></li>
+      <li><a href="#delete"><b>06</b> Deletion</a></li>
+      <li><a href="#balance"><b>07</b> The balance problem</a></li>
+      <li><a href="#rotate"><b>08</b> Rotations</a></li>
+      <li><a href="#family"><b>09</b> The tree family</a></li>
+      <li><a href="#python"><b>10</b> What to use in Python</a></li>
+      <li><a href="#traps"><b>11</b> Traps</a></li>
+      <li><a href="#drills"><b>12</b> Drills</a></li>
+    </ol>
+  </nav>
+
+  <article>
+
+    <!-- 01 -->
+    <section id="why">
+      <h2><span class="num">01</span>The order debt</h2>
+      <p>Four structures in, and each has the same shape of problem: fast at one thing, hopeless at another.</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Structure</th><th>Search</th><th>Insert</th><th>Keys in order?</th></tr></thead>
+          <tbody>
+            <tr><td class="op">unsorted array</td><td><span class="chip slow">O(n)</span></td><td><span class="chip fast">O(1)</span></td><td>No</td></tr>
+            <tr><td class="op">sorted array</td><td><span class="chip mid">O(log n)</span></td><td><span class="chip slow">O(n)</span></td><td>Yes</td></tr>
+            <tr><td class="op">linked list</td><td><span class="chip slow">O(n)</span></td><td><span class="chip fast">O(1)</span></td><td>No</td></tr>
+            <tr><td class="op">hash table</td><td><span class="chip fast">O(1)</span></td><td><span class="chip fast">O(1)</span></td><td><strong>No</strong></td></tr>
+            <tr><td class="op">balanced tree</td><td><span class="chip mid">O(log n)</span></td><td><span class="chip mid">O(log n)</span></td><td><strong>Yes</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The sorted array can binary-search but has to shift everything to insert. The hash table inserts instantly but cannot tell you the smallest key, the next key, or everything between 10 and 20.</p>
+      <p>A balanced tree gives up the hash table's O(1) and takes O(log n) in exchange for keeping the keys ordered. That is not a consolation prize — <strong>ordered</strong> is what makes range queries, sorted iteration, "next largest", and database indexes possible at all.</p>
+      <div class="note">
+        <span class="label">When to reach for which</span>
+        <p>Need only "is it here" and "what's the value"? Use a <code>dict</code> — O(1) beats O(log n). Need "everything between X and Y", "the smallest remaining", or sorted output as you go? You need a tree, and no amount of hashing will substitute.</p>
+      </div>
+    </section>
+
+    <!-- 02 -->
+    <section id="anatomy">
+      <h2><span class="num">02</span>Anatomy, and why height is the only number</h2>
+      <p>A node holds a value and points at up to two children. Compare part 02's linked-list node: one <code>next</code> pointer gave you a line; two child pointers give you a hierarchy. One extra pointer, an entirely new shape.</p>
+      <div class="figure">
+        <div class="figscroll">
+          <svg class="treefig" viewBox="0 0 500 230" role="img" aria-label="A binary tree with root 50, children 30 and 70, and four leaves">
+            <line class="e" x1="250" y1="40" x2="140" y2="110"/>
+            <line class="e" x1="250" y1="40" x2="360" y2="110"/>
+            <line class="e" x1="140" y1="110" x2="80" y2="180"/>
+            <line class="e" x1="140" y1="110" x2="200" y2="180"/>
+            <line class="e" x1="360" y1="110" x2="300" y2="180"/>
+            <line class="e" x1="360" y1="110" x2="420" y2="180"/>
+            <circle class="nd on" cx="250" cy="40" r="19"/><text class="nl" x="250" y="40">50</text>
+            <circle class="nd" cx="140" cy="110" r="19"/><text class="nl" x="140" y="110">30</text>
+            <circle class="nd" cx="360" cy="110" r="19"/><text class="nl" x="360" y="110">70</text>
+            <circle class="nd ok" cx="80" cy="180" r="19"/><text class="nl" x="80" y="180">20</text>
+            <circle class="nd ok" cx="200" cy="180" r="19"/><text class="nl" x="200" y="180">40</text>
+            <circle class="nd ok" cx="300" cy="180" r="19"/><text class="nl" x="300" y="180">60</text>
+            <circle class="nd ok" cx="420" cy="180" r="19"/><text class="nl" x="420" y="180">80</text>
+            <text class="an a" x="278" y="30">root</text>
+            <text class="an o" x="446" y="184">leaves</text>
+            <text class="an" x="8" y="44">depth 0</text>
+            <text class="an" x="8" y="114">depth 1</text>
+            <text class="an" x="8" y="184">depth 2</text>
+          </svg>
+        </div>
+        <p class="caption">The <b>root</b> is the only node with no parent. <b>Leaves</b> have no children. <b>Depth</b> counts edges down from the root; <b>height</b> is the depth of the deepest leaf — 2 here. Every node is itself the root of a <b>subtree</b>, which is why almost every tree function is recursive.</p>
+      </div>
+      <p>Height is the number that matters, because <strong>every operation walks one root-to-leaf path</strong>. Search, insert, delete: all of them are O(height). So the entire performance question for trees reduces to one thing — how short can we keep it?</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Nodes</th><th>Height if balanced</th><th>Height if degenerate</th></tr></thead>
+          <tbody>
+            <tr><td class="numeric">10</td><td class="numeric">3</td><td class="numeric">10</td></tr>
+            <tr><td class="numeric">1,000</td><td class="numeric">9</td><td class="numeric">1,000</td></tr>
+            <tr><td class="numeric">1,000,000</td><td class="numeric">19</td><td class="numeric">1,000,000</td></tr>
+            <tr><td class="numeric">1,000,000,000</td><td class="numeric">29</td><td class="numeric">1,000,000,000</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="caption">A billion keys: <b>30 comparisons</b> balanced, a billion degenerate. Every level you add doubles the capacity — which is what log<sub>2</sub> means, read backwards.</p>
+    </section>
+
+    <!-- 03 -->
+    <section id="invariant">
+      <h2><span class="num">03</span>The binary search tree invariant</h2>
+      <p>A tree on its own is just a shape. What makes it <em>searchable</em> is one rule, holding at every single node:</p>
+      <div class="codeblock">
+        <div class="filename"><span>the invariant</span><span>everything follows from this</span></div>
+        <pre><code>everything in the LEFT  subtree  &lt;  node.key
+everything in the RIGHT subtree  &gt;  node.key
+
+<span class="c"># Note "everything in the subtree", not "the child".</span>
+<span class="c"># The rule is about whole subtrees, and it must hold at EVERY node.</span></code></pre>
+      </div>
+      <p>That is what turns a comparison into progress. At the root of the diagram above, asking "is 40 less than 50?" doesn't just answer one question — it eliminates <strong>the entire right subtree</strong>, half the remaining keys, permanently. This is binary search from part 01, rebuilt as a structure you can also insert into cheaply.</p>
+      <div class="note warn">
+        <span class="label">The classic wrong validity check</span>
+        <p>Verifying a BST by comparing each node only to its immediate children passes trees that are broken. A node can be smaller than its parent but still too small for its <em>grandparent</em>. The correct check passes a valid <strong>range</strong> down the recursion, narrowing it at each step:</p>
+      </div>
+      <div class="codeblock">
+        <div class="filename"><span>is_valid_bst</span><span>compare against a range, not a parent</span></div>
+        <pre><code><span class="k">def</span> <span class="f">is_valid_bst</span>(node, low=<span class="k">float</span>(<span class="s">"-inf"</span>), high=<span class="k">float</span>(<span class="s">"inf"</span>)):
+    <span class="k">if</span> node <span class="k">is</span> <span class="k">None</span>:
+        <span class="k">return</span> <span class="k">True</span>
+    <span class="k">if</span> <span class="k">not</span> low &lt; node.key &lt; high:
+        <span class="k">return</span> <span class="k">False</span>
+    <span class="k">return</span> (is_valid_bst(node.left,  low, node.key)     <span class="c"># ceiling drops</span>
+            <span class="k">and</span> is_valid_bst(node.right, node.key, high))  <span class="c"># floor rises</span></code></pre>
+      </div>
+    </section>
+
+    <!-- 04 -->
+    <section id="searching">
+      <h2><span class="num">04</span>Search and insert</h2>
+      <p>Search is a walk with no backtracking. Compare, pick a side, repeat — you never reconsider, because the invariant guarantees the discarded half could not have held the key.</p>
+      <div class="figure">
+        <div class="figscroll">
+          <svg class="treefig" viewBox="0 0 500 230" role="img" aria-label="Searching for 40: the path 50 to 30 to 40 is highlighted">
+            <line class="e on" x1="250" y1="40" x2="140" y2="110"/>
+            <line class="e faint" x1="250" y1="40" x2="360" y2="110"/>
+            <line class="e faint" x1="140" y1="110" x2="80" y2="180"/>
+            <line class="e on" x1="140" y1="110" x2="200" y2="180"/>
+            <line class="e faint" x1="360" y1="110" x2="300" y2="180"/>
+            <line class="e faint" x1="360" y1="110" x2="420" y2="180"/>
+            <circle class="nd on" cx="250" cy="40" r="19"/><text class="nl" x="250" y="40">50</text>
+            <circle class="nd on" cx="140" cy="110" r="19"/><text class="nl" x="140" y="110">30</text>
+            <circle class="nd" cx="360" cy="110" r="19"/><text class="nl" x="360" y="110">70</text>
+            <circle class="nd" cx="80" cy="180" r="19"/><text class="nl" x="80" y="180">20</text>
+            <circle class="nd ok" cx="200" cy="180" r="19"/><text class="nl" x="200" y="180">40</text>
+            <circle class="nd" cx="300" cy="180" r="19"/><text class="nl" x="300" y="180">60</text>
+            <circle class="nd" cx="420" cy="180" r="19"/><text class="nl" x="420" y="180">80</text>
+            <text class="an a" x="276" y="62">40 &lt; 50, go left</text>
+            <text class="an a" x="166" y="132">40 &gt; 30, go right</text>
+            <text class="an o" x="226" y="184">found</text>
+            <text class="an" x="392" y="72">never examined</text>
+          </svg>
+        </div>
+        <p class="caption">Two comparisons out of seven nodes. The greyed subtree was eliminated by the first comparison alone — not skipped, <b>proven irrelevant</b>.</p>
+      </div>
+      <div class="codeblock">
+        <div class="filename"><span>tree.py</span><span>search and insert are the same walk</span></div>
+        <pre><code><span class="k">def</span> <span class="f">search</span>(self, key):
+    <span class="s">"""O(height). Compare, discard half the tree, repeat."""</span>
+    node = self.root
+    <span class="k">while</span> node <span class="k">is</span> <span class="k">not</span> <span class="k">None</span>:
+        <span class="k">if</span> key == node.key:
+            <span class="k">return</span> node
+        node = node.left <span class="k">if</span> key &lt; node.key <span class="k">else</span> node.right
+    <span class="k">return</span> <span class="k">None</span>
+
+
+<span class="k">def</span> <span class="f">insert</span>(self, key):
+    <span class="s">"""O(height). Search for where the key WOULD be, then put it there."""</span>
+    <span class="k">if</span> self.root <span class="k">is</span> <span class="k">None</span>:
+        self.root = Node(key)
+        <span class="k">return</span>
+    node = self.root
+    <span class="k">while</span> <span class="k">True</span>:
+        <span class="k">if</span> key &lt; node.key:
+            <span class="k">if</span> node.left <span class="k">is</span> <span class="k">None</span>:
+                node.left = Node(key)      <span class="c"># the search fell off — land here</span>
+                <span class="k">return</span>
+            node = node.left
+        <span class="k">else</span>:
+            <span class="k">if</span> node.right <span class="k">is</span> <span class="k">None</span>:
+                node.right = Node(key)
+                <span class="k">return</span>
+            node = node.right</code></pre>
+      </div>
+      <p>Insert <em>is</em> search — it runs the identical walk and puts the new node where the search ran out of tree. A new key always arrives as a leaf, which is why insertion never disturbs any existing node.</p>
+      <p>Finding the minimum is even simpler: walk left until you can't. The maximum is the mirror. Both O(height), no comparisons of values needed at all.</p>
+    </section>
+
+    <!-- 05 -->
+    <section id="traversal">
+      <h2><span class="num">05</span>Four traversals, four purposes</h2>
+      <p>Visiting every node is O(n) whichever way you do it. What changes is the <em>order</em>, and each order is the right answer to a different question.</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Traversal</th><th>Order</th><th>Output on the tree above</th><th>Use it to…</th></tr></thead>
+          <tbody>
+            <tr><td class="op">in-order</td><td>L, self, R</td><td class="op">20 30 40 50 60 70 80</td><td><strong>Sort.</strong> Free, from the invariant</td></tr>
+            <tr><td class="op">pre-order</td><td>self, L, R</td><td class="op">50 30 20 40 70 60 80</td><td>Copy or serialize the shape</td></tr>
+            <tr><td class="op">post-order</td><td>L, R, self</td><td class="op">20 40 30 60 80 70 50</td><td>Delete or free — children first</td></tr>
+            <tr><td class="op">level-order</td><td>row by row</td><td class="op">50 30 70 20 40 60 80</td><td>Print by depth, find nearest</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p><strong>In-order is the headline.</strong> Walking left-self-right emits the keys in sorted order with no sorting step — it falls straight out of the invariant, and it is exactly what a hash table can never do.</p>
+      <div class="codeblock">
+        <div class="filename"><span>traversals</span><span>the only difference is one line's position</span></div>
+        <pre><code><span class="k">def</span> <span class="f">walk</span>(node):
+    <span class="k">if</span> node <span class="k">is</span> <span class="k">None</span>:
+        <span class="k">return</span>
+    <span class="c"># out.append(node.key)   <- HERE = pre-order</span>
+    walk(node.left)
+    <span class="hl">out.append(node.key)</span>       <span class="c">#  <- HERE = in-order (sorted)</span>
+    walk(node.right)
+    <span class="c"># out.append(node.key)   <- HERE = post-order</span></code></pre>
+      </div>
+      <p>Level-order is the odd one out: it isn't recursive at all. It's part 03's breadth-first search, queue and all.</p>
+      <div class="codeblock">
+        <div class="filename"><span>level_order</span><span>BFS, unchanged from part 03</span></div>
+        <pre><code><span class="k">def</span> <span class="f">level_order</span>(self):
+    <span class="s">"""Breadth first, using a QUEUE."""</span>
+    <span class="k">if</span> self.root <span class="k">is</span> <span class="k">None</span>:
+        <span class="k">return</span> []
+    out, frontier = [], deque([self.root])
+    <span class="k">while</span> frontier:
+        node = frontier.popleft()          <span class="c"># oldest out — FIFO</span>
+        out.append(node.key)
+        <span class="k">if</span> node.left:  frontier.append(node.left)
+        <span class="k">if</span> node.right: frontier.append(node.right)
+    <span class="k">return</span> out</code></pre>
+      </div>
+      <p>And the recursive traversals are secretly stack-based too — the call stack is doing the remembering. Making that stack explicit is the standard fix for <code>RecursionError</code> on a deep tree:</p>
+      <div class="codeblock">
+        <div class="filename"><span>in_order_iterative</span><span>the recursion was always a stack</span></div>
+        <pre><code><span class="k">def</span> <span class="f">in_order_iterative</span>(self):
+    out, stack, node = [], [], self.root
+    <span class="k">while</span> stack <span class="k">or</span> node <span class="k">is</span> <span class="k">not</span> <span class="k">None</span>:
+        <span class="k">while</span> node <span class="k">is</span> <span class="k">not</span> <span class="k">None</span>:      <span class="c"># dive left, remembering the way back</span>
+            stack.append(node)
+            node = node.left
+        node = stack.pop()               <span class="c"># nothing further left — visit</span>
+        out.append(node.key)
+        node = node.right                <span class="c"># then head right and repeat</span>
+    <span class="k">return</span> out</code></pre>
+      </div>
+    </section>
+
+    <!-- 06 -->
+    <section id="delete">
+      <h2><span class="num">06</span>Deletion: three cases</h2>
+      <p>Search and insert are one-liners. Deletion is the only tree operation with genuine cases, because removing a node leaves a hole that the invariant still has to hold across.</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Case</th><th>What to do</th></tr></thead>
+          <tbody>
+            <tr><td class="op">no children</td><td>Detach it. Nothing depended on it</td></tr>
+            <tr><td class="op">one child</td><td>Promote the child into its place</td></tr>
+            <tr><td class="op">two children</td><td>Replace the key with its in-order successor, then delete the successor</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The third case is the interesting one. Which value is allowed to sit where 50 was? It must be larger than everything on the left and smaller than everything on the right — and exactly one value in the tree qualifies: the <strong>in-order successor</strong>, the smallest key in the right subtree.</p>
+      <div class="figure">
+        <div class="figscroll">
+          <div class="pair">
+            <svg class="treefig" viewBox="0 0 260 210" role="img" aria-label="Before deleting 50">
+              <line class="e" x1="130" y1="35" x2="60" y2="100"/>
+              <line class="e" x1="130" y1="35" x2="200" y2="100"/>
+              <line class="e" x1="200" y1="100" x2="160" y2="165"/>
+              <line class="e" x1="200" y1="100" x2="240" y2="165"/>
+              <circle class="nd hot" cx="130" cy="35" r="18"/><text class="nl" x="130" y="35">50</text>
+              <circle class="nd" cx="60" cy="100" r="18"/><text class="nl" x="60" y="100">30</text>
+              <circle class="nd" cx="200" cy="100" r="18"/><text class="nl" x="200" y="100">70</text>
+              <circle class="nd on" cx="160" cy="165" r="18"/><text class="nl" x="160" y="165">60</text>
+              <circle class="nd" cx="240" cy="165" r="18"/><text class="nl" x="240" y="165">80</text>
+              <text class="an h" x="152" y="24">delete</text>
+              <text class="an a" x="104" y="196">successor</text>
+            </svg>
+            <span class="rotarrow">&#9654;</span>
+            <svg class="treefig" viewBox="0 0 260 210" role="img" aria-label="After deleting 50: 60 is the new root">
+              <line class="e" x1="130" y1="35" x2="60" y2="100"/>
+              <line class="e" x1="130" y1="35" x2="200" y2="100"/>
+              <line class="e" x1="200" y1="100" x2="240" y2="165"/>
+              <circle class="nd on" cx="130" cy="35" r="18"/><text class="nl" x="130" y="35">60</text>
+              <circle class="nd" cx="60" cy="100" r="18"/><text class="nl" x="60" y="100">30</text>
+              <circle class="nd" cx="200" cy="100" r="18"/><text class="nl" x="200" y="100">70</text>
+              <circle class="nd" cx="240" cy="165" r="18"/><text class="nl" x="240" y="165">80</text>
+              <text class="an o" x="150" y="24">invariant holds</text>
+            </svg>
+          </div>
+        </div>
+        <p class="caption">60 moves up into 50's place, and the copy of 60 below is removed. The successor always has <b>no left child</b> — if it had one, that child would be smaller and would be the successor instead — so removing it is always one of the two easy cases.</p>
+      </div>
+      <div class="codeblock">
+        <div class="filename"><span>_delete</span><span>the recursion rebuilds the links for you</span></div>
+        <pre><code><span class="k">def</span> <span class="f">_delete</span>(self, node, key):
+    <span class="k">if</span> node <span class="k">is</span> <span class="k">None</span>:
+        <span class="k">return</span> <span class="k">None</span>, <span class="k">False</span>
+
+    <span class="k">if</span> key &lt; node.key:
+        node.left, removed = self._delete(node.left, key)
+        <span class="k">return</span> node, removed
+    <span class="k">if</span> key &gt; node.key:
+        node.right, removed = self._delete(node.right, key)
+        <span class="k">return</span> node, removed
+
+    <span class="c"># found it — which case?</span>
+    <span class="k">if</span> node.left <span class="k">is</span> <span class="k">None</span>:
+        <span class="k">return</span> node.right, <span class="k">True</span>       <span class="c"># cases 1 &amp; 2: 0 or 1 child</span>
+    <span class="k">if</span> node.right <span class="k">is</span> <span class="k">None</span>:
+        <span class="k">return</span> node.left, <span class="k">True</span>
+
+    <span class="c"># case 3: two children</span>
+    successor = self.minimum(node.right)         <span class="c"># smallest on the right</span>
+    node.key = successor.key                     <span class="c"># move its value up</span>
+    node.right, _ = self._delete(node.right, successor.key)
+    <span class="k">return</span> node, <span class="k">True</span></code></pre>
+      </div>
+      <p>Returning the (possibly new) subtree root and assigning it back into <code>node.left</code> or <code>node.right</code> is the trick that avoids tracking parent pointers by hand. The recursion rewires the tree on the way back up.</p>
+    </section>
+
+    <!-- 07 -->
+    <section id="balance">
+      <h2><span class="num">07</span>The balance problem</h2>
+      <p>Everything above assumed a short tree. Nothing so far <em>enforces</em> one — and the input that breaks it is the most ordinary input imaginable: <strong>already-sorted data</strong>.</p>
+      <div class="figure">
+        <div class="figscroll">
+          <div class="pair">
+            <svg class="treefig" viewBox="0 0 250 280" role="img" aria-label="A degenerate BST: seven nodes in a right spine">
+              <line class="e" x1="45" y1="30" x2="80" y2="70"/>
+              <line class="e" x1="80" y1="70" x2="115" y2="110"/>
+              <line class="e" x1="115" y1="110" x2="150" y2="150"/>
+              <line class="e" x1="150" y1="150" x2="185" y2="190"/>
+              <line class="e" x1="185" y1="190" x2="220" y2="230"/>
+              <circle class="nd hot" cx="45" cy="30" r="17"/><text class="nl" x="45" y="30">10</text>
+              <circle class="nd hot" cx="80" cy="70" r="17"/><text class="nl" x="80" y="70">20</text>
+              <circle class="nd hot" cx="115" cy="110" r="17"/><text class="nl" x="115" y="110">30</text>
+              <circle class="nd hot" cx="150" cy="150" r="17"/><text class="nl" x="150" y="150">40</text>
+              <circle class="nd hot" cx="185" cy="190" r="17"/><text class="nl" x="185" y="190">50</text>
+              <circle class="nd hot" cx="220" cy="230" r="17"/><text class="nl" x="220" y="230">60</text>
+              <text class="an h" x="10" y="266">height 5 · O(n) search</text>
+            </svg>
+            <span class="rotarrow">vs</span>
+            <svg class="treefig" viewBox="0 0 280 280" role="img" aria-label="A balanced tree holding the same six keys">
+              <line class="e" x1="140" y1="40" x2="70" y2="110"/>
+              <line class="e" x1="140" y1="40" x2="210" y2="110"/>
+              <line class="e" x1="70" y1="110" x2="30" y2="180"/>
+              <line class="e" x1="70" y1="110" x2="110" y2="180"/>
+              <line class="e" x1="210" y1="110" x2="250" y2="180"/>
+              <circle class="nd ok" cx="140" cy="40" r="17"/><text class="nl" x="140" y="40">40</text>
+              <circle class="nd ok" cx="70" cy="110" r="17"/><text class="nl" x="70" y="110">20</text>
+              <circle class="nd ok" cx="210" cy="110" r="17"/><text class="nl" x="210" y="110">60</text>
+              <circle class="nd ok" cx="30" cy="180" r="17"/><text class="nl" x="30" y="180">10</text>
+              <circle class="nd ok" cx="110" cy="180" r="17"/><text class="nl" x="110" y="180">30</text>
+              <circle class="nd ok" cx="250" cy="180" r="17"/><text class="nl" x="250" y="180">50</text>
+              <text class="an o" x="30" y="266">height 2 · O(log n) search</text>
+            </svg>
+          </div>
+        </div>
+        <p class="caption">The <b>same six keys</b>, both valid BSTs. Insert them in ascending order and every key goes right, producing a linked list with extra steps — part 02's structure, and part 02's O(n) search. The invariant is intact; the performance is gone.</p>
+      </div>
+      <p>This is not a rare edge case. Sorted input is everywhere — database exports, timestamps, auto-increment IDs, anything that arrives in the order it was created. A plain BST fed real-world data will frequently degenerate.</p>
+      <div class="codeblock">
+        <div class="filename"><span>from the demo</span><span>measured, not asserted</span></div>
+        <pre><code><span class="c"># inserting [10,20,30,40,50,60,70] into a plain BST:</span>
+<span class="c">#   height 6 for 7 nodes — this is a linked list.</span>
+<span class="c">#   balanced? False   search is now O(n), not O(log n).</span>
+
+<span class="c"># the SAME keys, same order, into an AVL tree:</span>
+<span class="c">#   height 2   rotations performed 4</span>
+<span class="c">#   in-order still sorted: [10, 20, 30, 40, 50, 60, 70]</span></code></pre>
+      </div>
+    </section>
+
+    <!-- 08 -->
+    <section id="rotate">
+      <h2><span class="num">08</span>Rotations: fixing the shape without touching the order</h2>
+      <p>A <strong>rotation</strong> is a local rearrangement of three nodes that reduces height while leaving the in-order sequence untouched. It's the primitive every self-balancing tree is built from.</p>
+      <div class="figure">
+        <div class="figscroll">
+          <div class="pair">
+            <svg class="treefig" viewBox="0 0 250 220" role="img" aria-label="Before a right rotation: y is the root with left child x">
+              <line class="e" x1="160" y1="35" x2="90" y2="100"/>
+              <line class="e" x1="160" y1="35" x2="215" y2="100"/>
+              <line class="e" x1="90" y1="100" x2="40" y2="165"/>
+              <line class="e" x1="90" y1="100" x2="135" y2="165"/>
+              <circle class="nd hot" cx="160" cy="35" r="18"/><text class="nl" x="160" y="35">y</text>
+              <circle class="nd on" cx="90" cy="100" r="18"/><text class="nl" x="90" y="100">x</text>
+              <circle class="nd" cx="215" cy="100" r="16"/><text class="nl" x="215" y="100">C</text>
+              <circle class="nd" cx="40" cy="165" r="16"/><text class="nl" x="40" y="165">A</text>
+              <circle class="nd ok" cx="135" cy="165" r="16"/><text class="nl" x="135" y="165">B</text>
+              <text class="an h" x="182" y="26">left-heavy</text>
+              <text class="an" x="14" y="200">in-order: A x B y C</text>
+            </svg>
+            <span class="rotarrow">rotate right &#9654;</span>
+            <svg class="treefig" viewBox="0 0 250 220" role="img" aria-label="After a right rotation: x is the root with right child y">
+              <line class="e" x1="105" y1="35" x2="45" y2="100"/>
+              <line class="e" x1="105" y1="35" x2="170" y2="100"/>
+              <line class="e" x1="170" y1="100" x2="130" y2="165"/>
+              <line class="e" x1="170" y1="100" x2="215" y2="165"/>
+              <circle class="nd on" cx="105" cy="35" r="18"/><text class="nl" x="105" y="35">x</text>
+              <circle class="nd" cx="45" cy="100" r="16"/><text class="nl" x="45" y="100">A</text>
+              <circle class="nd hot" cx="170" cy="100" r="18"/><text class="nl" x="170" y="100">y</text>
+              <circle class="nd ok" cx="130" cy="165" r="16"/><text class="nl" x="130" y="165">B</text>
+              <circle class="nd" cx="215" cy="165" r="16"/><text class="nl" x="215" y="165">C</text>
+              <text class="an o" x="126" y="26">balanced</text>
+              <text class="an" x="14" y="200">in-order: A x B y C</text>
+            </svg>
+          </div>
+        </div>
+        <p class="caption">Read the bottom line of both diagrams: <b>A x B y C</b> either way. The shape changed, the sorted order did not — which is exactly what makes a rotation safe. Only subtree <b>B</b> changes parent, and it moves from x's right to y's left, where it still belongs (bigger than x, smaller than y).</p>
+      </div>
+      <div class="codeblock">
+        <div class="filename"><span>_rotate_right</span><span>three pointer writes</span></div>
+        <pre><code><span class="k">def</span> <span class="f">_rotate_right</span>(self, y):
+    x = y.left
+    y.left = x.right      <span class="c"># B moves to y's left</span>
+    x.right = y           <span class="c"># y becomes x's right child</span>
+    self._update(y)       <span class="c"># heights, bottom-up: y first...</span>
+    self._update(x)       <span class="c"># ...then x, which is now above it</span>
+    <span class="k">return</span> x              <span class="c"># x is the new subtree root</span></code></pre>
+      </div>
+      <h3>AVL: check the rule on the way back up</h3>
+      <p>An <strong>AVL tree</strong> enforces one condition: no node's two subtrees may differ in height by more than 1. After each insert, the recursion unwinds through every ancestor, updates heights, and rotates wherever the rule broke.</p>
+      <div class="codeblock">
+        <div class="filename"><span>_insert</span><span>four cases, decided by where the key went</span></div>
+        <pre><code><span class="k">def</span> <span class="f">_insert</span>(self, node, key):
+    <span class="k">if</span> node <span class="k">is</span> <span class="k">None</span>:
+        <span class="k">return</span> AVLNode(key)
+    <span class="k">if</span> key &lt; node.key:
+        node.left = self._insert(node.left, key)
+    <span class="k">elif</span> key &gt; node.key:
+        node.right = self._insert(node.right, key)
+    <span class="k">else</span>:
+        <span class="k">return</span> node
+
+    self._update(node)                     <span class="c"># recompute this height</span>
+    balance = self._balance(node)          <span class="c"># left height - right height</span>
+
+    <span class="k">if</span> balance &gt; <span class="n">1</span> <span class="k">and</span> key &lt; node.left.key:      <span class="c"># left-left</span>
+        <span class="k">return</span> self._rotate_right(node)
+    <span class="k">if</span> balance &lt; -<span class="n">1</span> <span class="k">and</span> key &gt; node.right.key:    <span class="c"># right-right</span>
+        <span class="k">return</span> self._rotate_left(node)
+    <span class="k">if</span> balance &gt; <span class="n">1</span> <span class="k">and</span> key &gt; node.left.key:      <span class="c"># left-right</span>
+        node.left = self._rotate_left(node.left)     <span class="c"># straighten first</span>
+        <span class="k">return</span> self._rotate_right(node)
+    <span class="k">if</span> balance &lt; -<span class="n">1</span> <span class="k">and</span> key &lt; node.right.key:    <span class="c"># right-left</span>
+        node.right = self._rotate_right(node.right)
+        <span class="k">return</span> self._rotate_left(node)
+    <span class="k">return</span> node</code></pre>
+      </div>
+      <p>The two "zig-zag" cases need two rotations: the inner one straightens the kink into a straight line, and the outer one lifts it. At most two rotations per insert, each O(1) — so insertion stays O(log n) overall.</p>
+      <div class="note">
+        <span class="label">AVL vs red-black</span>
+        <p>An <strong>AVL</strong> tree balances strictly, so it is shorter and reads faster. A <strong>red-black</strong> tree allows more slack, so it rotates less and writes faster. That is why C++ <code>std::map</code>, Java <code>TreeMap</code> and the Linux scheduler use red-black, while read-heavy indexes lean AVL. Same guarantee — O(log n) — different point on the read/write trade.</p>
+      </div>
+    </section>
+
+    <!-- 09 -->
+    <section id="family">
+      <h2><span class="num">09</span>The tree family</h2>
+      <p>"Binary search tree" is one member of a large family. The others change the invariant, the branching factor, or what the edges mean.</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Tree</th><th>Its rule</th><th>Good at</th></tr></thead>
+          <tbody>
+            <tr><td class="op">BST / AVL / red-black</td><td>left &lt; node &lt; right</td><td>Ordered search, ranges</td></tr>
+            <tr><td class="op">Heap</td><td>parent &lt; both children</td><td>Always knowing the minimum</td></tr>
+            <tr><td class="op">Trie</td><td>the path spells the key</td><td>Prefixes, autocomplete</td></tr>
+            <tr><td class="op">B-tree</td><td>many keys per node</td><td>Databases, filesystems</td></tr>
+            <tr><td class="op">Segment / Fenwick</td><td>node summarises a range</td><td>Range sums with updates</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Heaps: a weaker rule, a stronger guarantee</h3>
+      <p>A heap only requires each parent to be smaller than its children — nothing is said about left versus right. That weaker rule buys a different power: the minimum is <em>always</em> at the root, in O(1), while insert and extract stay O(log n). That's part 03's priority queue, and <code>heapq</code> is exactly this.</p>
+      <div class="note warn">
+        <span class="label">A heap is not a BST</span>
+        <p>Traversing a heap in-order does <em>not</em> give you sorted output — the rule says nothing about siblings. A heap answers "what's the smallest?" instantly and "is 47 in here?" not at all. Confusing the two invariants is the most common tree mistake there is.</p>
+      </div>
+
+      <h3>Tries: the edges carry the key</h3>
+      <p>In a trie, the value isn't in the node — the <em>path</em> from the root spells it. So lookup costs O(length of the word), completely independent of how many words are stored, and prefix queries become natural:</p>
+      <div class="codeblock">
+        <div class="filename"><span>Trie</span><span>what a hash table cannot do</span></div>
+        <pre><code><span class="k">class</span> <span class="f">Trie</span>:
+    <span class="k">def</span> <span class="f">__init__</span>(self):
+        self._root = {}
+        self._END = <span class="s">"$"</span>
+
+    <span class="k">def</span> <span class="f">insert</span>(self, word):
+        node = self._root
+        <span class="k">for</span> char <span class="k">in</span> word:
+            node = node.setdefault(char, {})    <span class="c"># walk, creating as needed</span>
+        node[self._END] = <span class="k">True</span>                  <span class="c"># mark a real word ending</span>
+
+    <span class="k">def</span> <span class="f">__contains__</span>(self, word):
+        node = self._root
+        <span class="k">for</span> char <span class="k">in</span> word:
+            <span class="k">if</span> char <span class="k">not</span> <span class="k">in</span> node:
+                <span class="k">return</span> <span class="k">False</span>
+            node = node[char]
+        <span class="k">return</span> self._END <span class="k">in</span> node               <span class="c"># "ca" is a path, not a word</span>
+
+
+<span class="c"># insert cat, car, card, care, dog, do:</span>
+<span class="c">#   "car" in trie      -> True</span>
+<span class="c">#   "ca"  in trie      -> False    (a prefix is not a word)</span>
+<span class="c">#   starts_with("car") -> ['car', 'card', 'care']</span></code></pre>
+      </div>
+      <p>That last line is the point. A <code>dict</code> can tell you whether <code>"car"</code> is stored; it cannot enumerate every key beginning with <code>"car"</code> without scanning all of them. The trie shares the prefix once and walks down from it.</p>
+
+      <h3>B-trees: where trees actually live</h3>
+      <p>Every database index you have ever used is a B-tree — a tree with hundreds of keys per node rather than one. The reason is physical: a disk read fetches a whole page whether you want one byte or eight kilobytes, so you cram as many keys as possible into each page. A billion rows sit about <strong>four levels</strong> deep, meaning four disk reads to find any row.</p>
+      <p>Trees are also the shape of things you use daily without noticing: the filesystem, the DOM, a JSON document, git's commit graph, a compiler's syntax tree, and the decision trees inside a random forest.</p>
+    </section>
+
+    <!-- 10 -->
+    <section id="python">
+      <h2><span class="num">10</span>What to use in Python</h2>
+      <p>Python ships no balanced BST. That is deliberate — <code>dict</code> covers most of what people reach for a tree to do, and it's faster. Here's the honest decision table:</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>You need…</th><th>Use</th><th>Cost</th></tr></thead>
+          <tbody>
+            <tr><td>Lookup by key</td><td class="op">dict</td><td><span class="chip fast">O(1)</span></td></tr>
+            <tr><td>Membership</td><td class="op">set</td><td><span class="chip fast">O(1)</span></td></tr>
+            <tr><td>Smallest / largest, repeatedly</td><td class="op">heapq</td><td><span class="chip mid">O(log n)</span></td></tr>
+            <tr><td>Sorted order, rarely changing</td><td class="op">sorted() + bisect</td><td><span class="chip mid">O(log n)</span> search</td></tr>
+            <tr><td>Sorted order, often changing</td><td class="op">sortedcontainers</td><td><span class="chip mid">O(log n)</span></td></tr>
+            <tr><td>Prefix search</td><td class="op">a dict-based trie</td><td><span class="chip fast">O(len)</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="codeblock">
+        <div class="filename"><span>bisect</span><span>binary search over a sorted list</span></div>
+        <pre><code><span class="k">import</span> bisect
+
+data = [<span class="n">10</span>, <span class="n">20</span>, <span class="n">30</span>, <span class="n">40</span>, <span class="n">50</span>]
+
+bisect.bisect_left(data, <span class="n">30</span>)      <span class="c"># 2   — O(log n) search</span>
+bisect.insort(data, <span class="n">35</span>)           <span class="c"># O(log n) to FIND, O(n) to insert</span>
+
+<span class="c"># That O(n) is the array shift from part 01. bisect is perfect for a list</span>
+<span class="c"># you search often and mutate rarely. Flip that ratio and you want a real</span>
+<span class="c"># balanced tree — pip install sortedcontainers.</span></code></pre>
+      </div>
+      <p>Write a BST by hand to understand it, and to answer interview questions. In production, reach for the built-ins first.</p>
+    </section>
+
+    <!-- 11 -->
+    <section id="traps">
+      <h2><span class="num">11</span>Five traps</h2>
+
+      <h3>1. Assuming balance you never enforced</h3>
+      <p>A hand-written BST is O(log n) only on luckily-ordered input. Feed it sorted data and it silently becomes a linked list — no error, no warning, just a program that gets slower as it gets more data. If you write a BST, either shuffle the input or implement rotations.</p>
+
+      <h3>2. Validating a BST against the parent only</h3>
+      <div class="codeblock">
+        <div class="filename"><span>wrong vs right</span><span>range, not parent</span></div>
+        <pre><code><span class="c"># WRONG — passes trees that are broken</span>
+<span class="k">return</span> node.left.key &lt; node.key &lt; node.right.key <span class="k">and</span> ...
+
+<span class="c"># RIGHT — every node must fit the range inherited from ALL ancestors</span>
+<span class="k">return</span> low &lt; node.key &lt; high <span class="k">and</span> ...</code></pre>
+      </div>
+
+      <h3>3. Recursion depth</h3>
+      <p>Python's default recursion limit is 1000. A balanced tree of a billion nodes is only 30 deep and perfectly safe — but a <em>degenerate</em> one of 2,000 nodes will crash. Raising <code>sys.setrecursionlimit</code> treats the symptom; use the iterative traversal, or fix the balance.</p>
+
+      <h3>4. Confusing a heap with a BST</h3>
+      <p>Two different invariants. A heap orders parent against children; a BST orders left against right. In-order traversal of a heap yields nothing meaningful, and you cannot search a heap for an arbitrary value in O(log n).</p>
+
+      <h3>5. Forgetting to reattach the subtree</h3>
+      <div class="codeblock">
+        <div class="filename"><span>lost subtree</span><span>the return value matters</span></div>
+        <pre><code>self._delete(node.left, key)              <span class="c"># BROKEN — result discarded</span>
+node.left = self._delete(node.left, key)  <span class="c"># correct — reattach it</span>
+
+<span class="c"># Same for rotations: _rotate_right returns the NEW subtree root.</span>
+<span class="c"># Drop that return value and you have detached part of your tree.</span></code></pre>
+      </div>
+    </section>
+
+    <!-- 12 -->
+    <section id="drills">
+      <h2><span class="num">12</span>Drills</h2>
+      <p>Most tree problems follow one template: handle the empty case, recurse on both children, combine the results. Write that skeleton first and the rest is filling in.</p>
+      <div class="drills">
+        <div class="drill"><div><b>Maximum depth</b><span>The template in its simplest form. Three lines.</span></div></div>
+        <div class="drill"><div><b>Validate a BST</b><span>Pass a narrowing range down the recursion. Get this one right and you understand the invariant.</span></div></div>
+        <div class="drill"><div><b>Lowest common ancestor</b><span>In a BST it's O(height), no recursion needed: walk down until the two targets fall on opposite sides.</span></div></div>
+        <div class="drill"><div><b>Sorted array → balanced BST</b><span>Take the middle as the root, recurse on the halves. Binary search run backwards, to build instead of to find.</span></div></div>
+        <div class="drill"><div><b>Serialize and deserialize a tree</b><span>Pre-order with explicit null markers. Ask yourself why in-order alone cannot reconstruct the shape.</span></div></div>
+        <div class="drill"><div><b>Implement AVL insert</b><span>Four rotation cases. Print the height after each insert of a sorted sequence and watch it refuse to grow.</span></div></div>
+      </div>
+      <div class="note">
+        <span class="label">Where the series stands</span>
+        <p>Five structures, one recurring lesson: <em>every one buys speed at one operation by selling something else.</em> Arrays sell flexibility, linked lists sell locality, stacks and queues sell access, hash tables sell order — and trees buy that order back for a log factor. Graphs come next, and they drop the last restriction of all: a tree forbids cycles and gives every node one parent. Remove both rules and you can model anything, at the price of needing a <code>visited</code> set in every algorithm you write.</p>
+      </div>
+    </section>
+
+  </article>
+
+  <footer>tree.html · part 05 of the series · run <code>python3 tree.py</code></footer>
+
+</div>

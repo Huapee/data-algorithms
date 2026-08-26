@@ -1,0 +1,930 @@
+<title>Sorting and the O(n log n) Wall</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+
+<style>
+/* ---------- tokens: light is the base, both dark states re-declare ---------- */
+:root {
+  --bg:        #EDF0EE;
+  --surface:   #FAFBF9;
+  --surface-2: #E2E8E5;
+  --ink:       #12201E;
+  --muted:     #576B67;
+  --line:      #C8D3CF;
+  --line-soft: #DDE4E1;
+  --accent:    #0B6E6A;
+  --accent-2:  #D3E7E4;
+  --hot:       #B4400C;
+  --hot-2:     #F5DFD2;
+  --ok:        #2E6B4F;
+  --ok-2:      #D7E8DE;
+  --code-bg:   #F3F6F4;
+  --shadow:    0 1px 2px rgba(18,32,30,.06), 0 8px 24px rgba(18,32,30,.05);
+
+  --sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --serif: "Fraunces", ui-serif, Georgia, "Times New Roman", serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg:        #0B1413;
+    --surface:   #111D1B;
+    --surface-2: #182724;
+    --ink:       #E5ECE9;
+    --muted:     #93A6A1;
+    --line:      #27403B;
+    --line-soft: #1C2E2B;
+    --accent:    #56D3C6;
+    --accent-2:  #10332F;
+    --hot:       #F09760;
+    --hot-2:     #38231A;
+    --ok:        #6FCB9B;
+    --ok-2:      #13301F;
+    --code-bg:   #0E1A18;
+    --shadow:    0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.28);
+  }
+}
+:root[data-theme="dark"] {
+  --bg:        #0B1413;
+  --surface:   #111D1B;
+  --surface-2: #182724;
+  --ink:       #E5ECE9;
+  --muted:     #93A6A1;
+  --line:      #27403B;
+  --line-soft: #1C2E2B;
+  --accent:    #56D3C6;
+  --accent-2:  #10332F;
+  --hot:       #F09760;
+  --hot-2:     #38231A;
+  --ok:        #6FCB9B;
+  --ok-2:      #13301F;
+  --code-bg:   #0E1A18;
+  --shadow:    0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.28);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 17px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+
+/* ---------- shell ---------- */
+.shell {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 24px 96px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 48px;
+}
+@media (min-width: 1060px) {
+  .shell { grid-template-columns: 200px minmax(0, 70ch); justify-content: center; align-items: start; }
+}
+
+/* ---------- masthead ---------- */
+.masthead { grid-column: 1 / -1; padding: 72px 0 40px; border-bottom: 1px solid var(--line); }
+.eyebrow {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin: 0 0 18px;
+}
+.masthead h1 {
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: clamp(46px, 8vw, 88px);
+  line-height: .95;
+  letter-spacing: -.02em;
+  margin: 0;
+  text-wrap: balance;
+}
+.masthead h1 em { font-style: italic; color: var(--accent); }
+.standfirst {
+  font-size: 20px;
+  line-height: 1.5;
+  color: var(--muted);
+  max-width: 54ch;
+  margin: 24px 0 0;
+}
+.meta {
+  display: flex; flex-wrap: wrap; gap: 10px;
+  margin: 28px 0 0;
+  font-family: var(--mono); font-size: 12px;
+}
+.meta span, .meta a {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 12px;
+  color: var(--muted);
+  text-decoration: none;
+}
+.meta a:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ---------- section rail ---------- */
+.rail { display: none; }
+@media (min-width: 1060px) {
+  .rail {
+    display: block;
+    position: sticky; top: 32px;
+    font-family: var(--mono); font-size: 12.5px;
+    padding-top: 8px;
+  }
+  .rail ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+  .rail a {
+    color: var(--muted); text-decoration: none;
+    display: grid; grid-template-columns: 22px 1fr; gap: 6px;
+    border-left: 2px solid transparent; padding-left: 10px; margin-left: -12px;
+  }
+  .rail a:hover { color: var(--ink); border-left-color: var(--accent); }
+  .rail a b { color: var(--accent); font-weight: 500; }
+}
+
+/* ---------- article ---------- */
+article { display: grid; gap: 56px; padding-top: 56px; min-width: 0; }
+section { display: grid; gap: 18px; scroll-margin-top: 24px; min-width: 0; }
+
+h2 {
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 31px;
+  line-height: 1.15;
+  letter-spacing: -.015em;
+  margin: 0;
+  text-wrap: balance;
+}
+h2 .num {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent);
+  display: block;
+  margin-bottom: 8px;
+  letter-spacing: .1em;
+}
+h3 {
+  font-family: var(--sans);
+  font-weight: 600;
+  font-size: 16px;
+  letter-spacing: .01em;
+  margin: 12px 0 -6px;
+}
+p { margin: 0; max-width: 66ch; }
+a { color: var(--accent); }
+strong { font-weight: 600; }
+code {
+  font-family: var(--mono);
+  font-size: .88em;
+  background: var(--surface-2);
+  padding: .12em .38em;
+  border-radius: 4px;
+}
+
+ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 8px; max-width: 66ch; }
+ul.plain li::marker { color: var(--accent); }
+
+/* ---------- figures ---------- */
+.figure { display: grid; gap: 12px; margin: 6px 0; min-width: 0; }
+.figscroll { overflow-x: auto; padding: 4px 0 8px; }
+.caption {
+  font-family: var(--mono); font-size: 12.5px; line-height: 1.55;
+  color: var(--muted); max-width: 70ch;
+}
+.caption b { color: var(--ink); font-weight: 500; }
+
+/* sort race bars */
+.bars { display: grid; gap: 7px; width: 100%; max-width: 560px; }
+.bar { display: grid; grid-template-columns: 128px minmax(0,1fr) 74px; gap: 10px; align-items: center; }
+.bar .who { font-family: var(--mono); font-size: 12px; color: var(--ink); }
+.bar .track { height: 20px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
+.bar .fill { height: 100%; background: var(--accent); border-radius: 4px; }
+.bar .fill.slow { background: var(--hot); }
+.bar .fill.ok { background: var(--ok); }
+.bar .num { font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); text-align: right; }
+
+/* merge-sort split/merge tree */
+.msplit { display: grid; gap: 8px; width: max-content; font-family: var(--mono); font-size: 12.5px; }
+.mrow { display: flex; gap: 8px; align-items: center; }
+.mlab { width: 66px; font-size: 11px; color: var(--muted); text-align: right; }
+.grp {
+  border: 1px solid var(--line); border-radius: 5px;
+  background: var(--surface); box-shadow: var(--shadow);
+  padding: 7px 11px; white-space: nowrap; color: var(--ink);
+}
+.grp.done { border-color: var(--ok); background: var(--ok-2); }
+.grp.one  { border-color: var(--accent); background: var(--accent-2); }
+
+/* partition strip */
+.part { display: flex; gap: 4px; width: max-content; align-items: stretch; }
+.pc {
+  min-width: 42px; height: 40px; padding: 0 8px;
+  display: grid; place-items: center;
+  font-family: var(--mono); font-size: 13px; font-weight: 500;
+  border: 1px solid var(--line); border-radius: 5px;
+  background: var(--surface); color: var(--ink); box-shadow: var(--shadow);
+}
+.pc.lo { border-color: var(--accent); background: var(--accent-2); }
+.pc.pv { border-color: var(--hot); background: var(--hot-2); border-width: 2.2px; }
+.pc.hi { border-color: var(--ok); background: var(--ok-2); }
+.plabels { display: flex; gap: 4px; width: max-content; font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+
+/* ---------- callout ---------- */
+.note {
+  border-left: 3px solid var(--accent);
+  background: var(--surface);
+  padding: 16px 20px;
+  border-radius: 0 8px 8px 0;
+  display: grid; gap: 8px;
+  box-shadow: var(--shadow);
+}
+.note.warn { border-left-color: var(--hot); }
+.note .label {
+  font-family: var(--mono); font-size: 11px; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--accent);
+}
+.note.warn .label { color: var(--hot); }
+.note p { font-size: 16px; }
+
+/* ---------- table ---------- */
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 15px; }
+th, td { text-align: left; padding: 11px 16px; border-bottom: 1px solid var(--line-soft); }
+thead th {
+  font-family: var(--mono); font-size: 11px; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--muted); font-weight: 500;
+  background: var(--surface-2); border-bottom: 1px solid var(--line);
+}
+tbody tr:last-child td { border-bottom: 0; }
+td.op { font-family: var(--mono); font-size: 13.5px; }
+td.numeric { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+.chip {
+  display: inline-block;
+  font-family: var(--mono); font-size: 12px; font-weight: 500;
+  padding: 2px 9px; border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.chip.fast { background: var(--ok-2);  color: var(--ok); }
+.chip.slow { background: var(--hot-2); color: var(--hot); }
+.chip.mid  { background: var(--accent-2); color: var(--accent); }
+
+/* ---------- code ---------- */
+.codeblock {
+  background: var(--code-bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.codeblock .filename {
+  font-family: var(--mono); font-size: 11.5px; letter-spacing: .08em;
+  color: var(--muted);
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+  display: flex; justify-content: space-between; gap: 12px;
+}
+.codeblock pre { margin: 0; padding: 18px 16px; overflow-x: auto; }
+.codeblock code {
+  font-family: var(--mono); font-size: 13.5px; line-height: 1.7;
+  background: none; padding: 0; color: var(--ink);
+  display: block; white-space: pre;
+}
+.c  { color: var(--muted); font-style: italic; }
+.k  { color: var(--accent); font-weight: 500; }
+.s  { color: var(--hot); }
+.n  { color: var(--ok); }
+.f  { font-weight: 600; }
+.hl { background: var(--accent-2); border-radius: 3px; padding: 1px 3px; }
+
+/* ---------- drills ---------- */
+.drills { display: grid; gap: 10px; counter-reset: drill; }
+.drill {
+  display: grid; grid-template-columns: 30px 1fr; gap: 14px;
+  padding: 14px 18px 14px 14px;
+  background: var(--surface); border: 1px solid var(--line-soft); border-radius: 8px;
+}
+.drill::before {
+  counter-increment: drill; content: counter(drill, decimal-leading-zero);
+  font-family: var(--mono); font-size: 12px; color: var(--accent); padding-top: 4px;
+}
+.drill b { font-weight: 600; }
+.drill span { display: block; color: var(--muted); font-size: 15px; }
+
+footer {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--line);
+  padding-top: 22px; margin-top: 16px;
+  font-family: var(--mono); font-size: 12.5px; color: var(--muted);
+}
+</style>
+
+<div class="shell">
+
+  <header class="masthead">
+    <p class="eyebrow">Algorithms · 02 &nbsp;·&nbsp; Series part 08</p>
+    <h1>The one bound you can <em>prove</em></h1>
+    <p class="standfirst">Most complexity claims are "the best anyone has found". Sorting is different: no algorithm that compares elements can ever beat O(n log n), and the proof is three lines of counting. Then we break it — by not comparing.</p>
+    <div class="meta">
+      <span>~20 min read</span>
+      <span>Python 3</span>
+      <span>runnable: sorting.py</span>
+      <span>+ sort_compare.js</span>
+      <a href="https://claude.ai/code/artifact/26820759-e0f5-4a9b-aeb3-bc8fd4861344">← 01: arrays</a>
+      <a href="https://claude.ai/code/artifact/3ca1ec66-6f6a-4f9d-a5fc-2ede82453167">← 05: trees</a>
+      <a href="https://claude.ai/code/artifact/5e61f692-267e-4381-894c-428074e634e3">← 07: search</a>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="Sections">
+    <ol>
+      <li><a href="#why"><b>01</b> Why sort at all</a></li>
+      <li><a href="#quadratic"><b>02</b> The quadratic three</a></li>
+      <li><a href="#merge"><b>03</b> Merge sort</a></li>
+      <li><a href="#quick"><b>04</b> Quicksort</a></li>
+      <li><a href="#heap"><b>05</b> Heap sort</a></li>
+      <li><a href="#bound"><b>06</b> The lower bound</a></li>
+      <li><a href="#linear"><b>07</b> Breaking it</a></li>
+      <li><a href="#stable"><b>08</b> Stability</a></li>
+      <li><a href="#timsort"><b>09</b> Timsort</a></li>
+      <li><a href="#practice"><b>10</b> In practice</a></li>
+      <li><a href="#langs"><b>11</b> Python vs JS</a></li>
+      <li><a href="#traps"><b>12</b> Traps</a></li>
+      <li><a href="#drills"><b>13</b> Drills</a></li>
+    </ol>
+  </nav>
+
+  <article>
+
+    <!-- 01 -->
+    <section id="why">
+      <h2><span class="num">01</span>Why sort at all</h2>
+      <p>Part 07 asked for sorted data and moved on. This is the bill. Sorting is rarely the goal — it's the <em>precondition</em> that makes other things cheap:</p>
+      <ul class="plain">
+        <li><strong>Binary search</strong> becomes possible at all — O(n) drops to O(log n).</li>
+        <li><strong>Duplicates</strong> become adjacent, so finding them is one pass.</li>
+        <li><strong>Ranges</strong> become slices; <strong>median and percentiles</strong> become indexing.</li>
+        <li><strong>Merging</strong> two sorted sets is linear instead of quadratic.</li>
+        <li><strong>People</strong> can read the output. Never underestimate this one.</li>
+      </ul>
+      <p>Every sort below produces identical output. What differs is what each one <em>spends</em> to get there — comparisons, moves, memory, and whether it notices that your data was nearly sorted already.</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Algorithm</th><th>Best</th><th>Average</th><th>Worst</th><th>Space</th><th>Stable</th></tr></thead>
+          <tbody>
+            <tr><td class="op">bubble</td><td><span class="chip fast">n</span></td><td><span class="chip slow">n²</span></td><td><span class="chip slow">n²</span></td><td class="op">1</td><td>Yes</td></tr>
+            <tr><td class="op">selection</td><td><span class="chip slow">n²</span></td><td><span class="chip slow">n²</span></td><td><span class="chip slow">n²</span></td><td class="op">1</td><td>No</td></tr>
+            <tr><td class="op">insertion</td><td><span class="chip fast">n</span></td><td><span class="chip slow">n²</span></td><td><span class="chip slow">n²</span></td><td class="op">1</td><td>Yes</td></tr>
+            <tr><td class="op">merge</td><td><span class="chip mid">n log n</span></td><td><span class="chip mid">n log n</span></td><td><span class="chip mid">n log n</span></td><td class="op">n</td><td>Yes</td></tr>
+            <tr><td class="op">quick</td><td><span class="chip mid">n log n</span></td><td><span class="chip mid">n log n</span></td><td><span class="chip slow">n²</span></td><td class="op">log n</td><td>No</td></tr>
+            <tr><td class="op">heap</td><td><span class="chip mid">n log n</span></td><td><span class="chip mid">n log n</span></td><td><span class="chip mid">n log n</span></td><td class="op">1</td><td>No</td></tr>
+            <tr><td class="op">counting</td><td><span class="chip fast">n + k</span></td><td><span class="chip fast">n + k</span></td><td><span class="chip fast">n + k</span></td><td class="op">k</td><td>Yes</td></tr>
+            <tr><td class="op">radix</td><td><span class="chip fast">d·n</span></td><td><span class="chip fast">d·n</span></td><td><span class="chip fast">d·n</span></td><td class="op">n + k</td><td>Yes</td></tr>
+            <tr><td class="op">timsort</td><td><span class="chip fast">n</span></td><td><span class="chip mid">n log n</span></td><td><span class="chip mid">n log n</span></td><td class="op">n</td><td>Yes</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="caption">The last row is what Python runs when you call <code>sorted()</code>. Note its <b>best</b> case — that column is the entire point of §09.</p>
+    </section>
+
+    <!-- 02 -->
+    <section id="quadratic">
+      <h2><span class="num">02</span>The quadratic three</h2>
+      <p>All three are O(n²) and all three are worth ten minutes, because each is bad in a <em>different</em> way — and one of them survives into modern library code.</p>
+
+      <h3>Bubble sort — the one to know and not use</h3>
+      <p>Repeatedly swap adjacent out-of-order pairs. The only redeeming feature is the early exit: a pass with no swaps means you're done.</p>
+      <div class="codeblock">
+        <div class="filename"><span>bubble_sort</span><span>the early exit is the only good part</span></div>
+        <pre><code><span class="k">for</span> i <span class="k">in</span> <span class="k">range</span>(n):
+    swapped = <span class="k">False</span>
+    <span class="k">for</span> j <span class="k">in</span> <span class="k">range</span>(n - i - <span class="n">1</span>):     <span class="c"># the last i items are final</span>
+        <span class="k">if</span> items[j] &gt; items[j + <span class="n">1</span>]:
+            items[j], items[j + <span class="n">1</span>] = items[j + <span class="n">1</span>], items[j]
+            swapped = <span class="k">True</span>
+    <span class="k">if</span> <span class="k">not</span> swapped:                  <span class="c"># nothing moved -> already sorted</span>
+        <span class="k">break</span></code></pre>
+      </div>
+
+      <h3>Selection sort — fewest moves of anything here</h3>
+      <p>Find the smallest remaining element, swap it into place, repeat. Always O(n²) comparisons, but only <strong>O(n) moves</strong> — exactly n swaps, no matter the input.</p>
+      <div class="figure">
+        <div class="bars">
+          <div class="bar"><span class="who">bubble</span><span class="track"><span class="fill slow" style="width:100%"></span></span><span class="num">19,990</span></div>
+          <div class="bar"><span class="who">insertion</span><span class="track"><span class="fill slow" style="width:51%"></span></span><span class="num">10,194</span></div>
+          <div class="bar"><span class="who">merge</span><span class="track"><span class="fill" style="width:7.7%"></span></span><span class="num">1,544</span></div>
+          <div class="bar"><span class="who">selection</span><span class="track"><span class="fill ok" style="width:1.9%"></span></span><span class="num">382</span></div>
+        </div>
+        <p class="caption"><b>Moves</b> (not comparisons) to sort 200 random values. Selection sort does 50× fewer writes than bubble. That matters on flash memory, EEPROM, or anywhere a write costs wear rather than time.</p>
+      </div>
+
+      <h3>Insertion sort — the one that survived</h3>
+      <p>Slide each element back into the sorted prefix, the way you sort a hand of cards. It is <strong>adaptive</strong>: on nearly-sorted input the inner loop barely runs, and the whole thing collapses to O(n).</p>
+      <div class="codeblock">
+        <div class="filename"><span>insertion_sort</span><span>stable, in-place, adaptive</span></div>
+        <pre><code><span class="k">for</span> i <span class="k">in</span> <span class="k">range</span>(<span class="n">1</span>, <span class="k">len</span>(items)):
+    current = items[i]
+    j = i - <span class="n">1</span>
+    <span class="k">while</span> j &gt;= <span class="n">0</span> <span class="k">and</span> items[j] &gt; current:
+        items[j + <span class="n">1</span>] = items[j]      <span class="c"># slide right to make room</span>
+        j -= <span class="n">1</span>
+    items[j + <span class="n">1</span>] = current            <span class="c"># drop it into the gap</span></code></pre>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Comparisons, 200 values</th><th>Random</th><th>Already sorted</th></tr></thead>
+          <tbody>
+            <tr><td class="op">bubble</td><td class="numeric">19,305</td><td class="numeric">199</td></tr>
+            <tr><td class="op">insertion</td><td class="numeric">10,187</td><td class="numeric">199</td></tr>
+            <tr><td class="op">selection</td><td class="numeric">19,900</td><td class="numeric">19,900</td></tr>
+            <tr><td class="op">merge</td><td class="numeric">1,290</td><td class="numeric">732</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Bubble and insertion <em>notice</em> the input is sorted and finish in one pass. Selection sort cannot — it must scan the whole remainder to prove each element is the smallest, so it does identical work either way.</p>
+      <div class="note">
+        <span class="label">Why this matters later</span>
+        <p>Insertion sort's adaptivity is not a curiosity. Real library sorts — Timsort included — switch to it on small or nearly-ordered runs, because at that size an O(n²) algorithm with tiny constants beats an O(n log n) one with real overhead. §09 is built on this.</p>
+      </div>
+    </section>
+
+    <!-- 03 -->
+    <section id="merge">
+      <h2><span class="num">03</span>Merge sort: split, sort, merge</h2>
+      <p>The first algorithm here that's actually good, and the cleanest example of divide-and-conquer. Split the list in half, sort each half, then merge the two sorted halves.</p>
+      <div class="figure">
+        <div class="figscroll">
+          <div class="msplit">
+            <div class="mrow"><span class="mlab">split</span><span class="grp">38 27 43 3 9 82 10</span></div>
+            <div class="mrow"><span class="mlab"></span><span class="grp">38 27 43</span><span class="grp">3 9 82 10</span></div>
+            <div class="mrow"><span class="mlab"></span><span class="grp">38</span><span class="grp">27 43</span><span class="grp">3 9</span><span class="grp">82 10</span></div>
+            <div class="mrow"><span class="mlab">base</span><span class="grp one">38</span><span class="grp one">27</span><span class="grp one">43</span><span class="grp one">3</span><span class="grp one">9</span><span class="grp one">82</span><span class="grp one">10</span></div>
+            <div class="mrow"><span class="mlab">merge</span><span class="grp done">38</span><span class="grp done">27 43</span><span class="grp done">3 9</span><span class="grp done">10 82</span></div>
+            <div class="mrow"><span class="mlab"></span><span class="grp done">27 38 43</span><span class="grp done">3 9 10 82</span></div>
+            <div class="mrow"><span class="mlab">done</span><span class="grp done">3 9 10 27 38 43 82</span></div>
+          </div>
+        </div>
+        <p class="caption">Splitting takes <b>log n</b> levels to reach single elements — and a single element is sorted by definition. Merging back up costs <b>O(n)</b> per level. log n levels × n work = <b>O(n log n)</b>, and no input can change that.</p>
+      </div>
+      <div class="codeblock">
+        <div class="filename"><span>merge_sort</span><span>the merge is where the work happens</span></div>
+        <pre><code><span class="k">def</span> <span class="f">merge_sort</span>(items):
+    <span class="k">if</span> <span class="k">len</span>(items) &lt;= <span class="n">1</span>:
+        <span class="k">return</span> <span class="k">list</span>(items)          <span class="c"># one element is already sorted</span>
+    middle = <span class="k">len</span>(items) // <span class="n">2</span>
+    <span class="k">return</span> _merge(merge_sort(items[:middle]),
+                  merge_sort(items[middle:]))
+
+
+<span class="k">def</span> <span class="f">_merge</span>(left, right):
+    <span class="s">"""Interleave two SORTED lists. O(len(left) + len(right))."""</span>
+    out, i, j = [], <span class="n">0</span>, <span class="n">0</span>
+    <span class="k">while</span> i &lt; <span class="k">len</span>(left) <span class="k">and</span> j &lt; <span class="k">len</span>(right):
+        <span class="k">if</span> left[i] <span class="hl">&lt;=</span> right[j]:      <span class="c"># &lt;= not &lt; : this is what makes</span>
+            out.append(left[i])      <span class="c"># merge sort STABLE (see §08)</span>
+            i += <span class="n">1</span>
+        <span class="k">else</span>:
+            out.append(right[j])
+            j += <span class="n">1</span>
+    out.extend(left[i:])             <span class="c"># the remainder is already sorted</span>
+    out.extend(right[j:])
+    <span class="k">return</span> out</code></pre>
+      </div>
+      <p>The merge is only linear because both inputs are <em>already sorted</em> — you compare two front elements and never look backwards. That's the same insight as part 07's binary search: prior order is what buys the speedup.</p>
+      <p><strong>The cost is memory.</strong> Merge sort needs O(n) scratch space, which is why it loses to quicksort in-memory and wins decisively for <em>external</em> sorting — a file too large for RAM is sorted in chunks and merged, and merging streams sequentially is exactly what disks are good at.</p>
+    </section>
+
+    <!-- 04 -->
+    <section id="quick">
+      <h2><span class="num">04</span>Quicksort, and the pivot problem</h2>
+      <p>Merge sort splits blindly and does the work on the way back up. Quicksort inverts that: do the work <em>first</em>, by partitioning around a pivot, and the recursion needs no merge at all.</p>
+      <div class="figure">
+        <div class="figscroll">
+          <div>
+            <div class="part">
+              <span class="pc lo">3</span><span class="pc lo">9</span><span class="pc lo">10</span>
+              <span class="pc pv">27</span>
+              <span class="pc hi">43</span><span class="pc hi">38</span><span class="pc hi">82</span>
+            </div>
+            <div class="plabels" style="margin-top:6px">
+              <span style="width:142px">&#8592; everything smaller</span>
+              <span style="width:52px">pivot</span>
+              <span>everything larger &#8594;</span>
+            </div>
+          </div>
+        </div>
+        <p class="caption">After one partition, <b>27 is in its final position forever</b> — nothing will move it again. Neither side needs to know anything about the other, so the two recursions are fully independent. That's why there is no merge step.</p>
+      </div>
+      <div class="codeblock">
+        <div class="filename"><span>quick_sort</span><span>readable version — see the file for in-place</span></div>
+        <pre><code><span class="k">def</span> <span class="f">quick_sort</span>(items):
+    <span class="k">if</span> <span class="k">len</span>(items) &lt;= <span class="n">1</span>:
+        <span class="k">return</span> <span class="k">list</span>(items)
+    pivot = random.choice(items)         <span class="c"># see below — this matters</span>
+
+    smaller = [x <span class="k">for</span> x <span class="k">in</span> items <span class="k">if</span> x &lt; pivot]
+    equal   = [x <span class="k">for</span> x <span class="k">in</span> items <span class="k">if</span> x == pivot]
+    larger  = [x <span class="k">for</span> x <span class="k">in</span> items <span class="k">if</span> x &gt; pivot]
+
+    <span class="k">return</span> quick_sort(smaller) + equal + quick_sort(larger)</code></pre>
+      </div>
+
+      <h3>The pivot is the whole algorithm</h3>
+      <p>Quicksort's O(n log n) assumes each partition splits roughly in half. Pick the first element as pivot and hand it <strong>already-sorted input</strong> — the most ordinary input there is — and every partition splits into 0 and n−1. The recursion becomes n deep and the work becomes O(n²).</p>
+      <div class="codeblock">
+        <div class="filename"><span>measured</span><span>2,000 already-sorted values</span></div>
+        <pre><code>naive pivot (first element):   RecursionError
+    Every partition splits into 0 and n-1 — the recursion is n deep,
+    the work is O(n^2), and Python hits its recursion limit first.
+
+random pivot, same input:      26,964 comparisons
+median-of-three, same input:   18,987 comparisons</code></pre>
+      </div>
+      <p>Two standard fixes, and they solve different problems:</p>
+      <ul class="plain">
+        <li><strong>Median-of-three</strong> — take the median of first, middle and last. Cheap, and defeats sorted and reverse-sorted input specifically.</li>
+        <li><strong>Random pivot</strong> — the worst case still exists but no <em>input</em> triggers it, only bad luck. This is the stronger guarantee: an attacker who knows your algorithm still cannot construct a quadratic case.</li>
+      </ul>
+      <div class="note warn">
+        <span class="label">This is a real attack</span>
+        <p>Feeding crafted input to a deterministic quicksort to force O(n²) is an algorithmic complexity denial-of-service — the same family as part 04's hash flooding, and the same defence: randomise, so the adversary cannot predict your behaviour.</p>
+      </div>
+      <p>Well-implemented quicksort still usually beats merge sort in practice despite the worse bound: it sorts in place (no O(n) allocation), and its partition step walks memory sequentially — part 01's cache locality, paying off again.</p>
+    </section>
+
+    <!-- 05 -->
+    <section id="heap">
+      <h2><span class="num">05</span>Heap sort: guaranteed, and in place</h2>
+      <p>Quicksort is fast but can degrade. Merge sort is reliable but needs memory. Heap sort is the third corner: <strong>O(n log n) guaranteed and O(1) space</strong>.</p>
+      <p>It's part 05's heap invariant plus part 01's address arithmetic. A complete binary tree needs no pointers — node <em>i</em>'s children live at <code>2i+1</code> and <code>2i+2</code>, so the tree lives inside the array you're already sorting.</p>
+      <div class="codeblock">
+        <div class="filename"><span>heap_sort</span><span>two phases</span></div>
+        <pre><code><span class="c"># phase 1: turn the array into a max-heap, bottom-up. O(n).</span>
+<span class="k">for</span> i <span class="k">in</span> <span class="k">range</span>(n // <span class="n">2</span> - <span class="n">1</span>, -<span class="n">1</span>, -<span class="n">1</span>):
+    sift_down(i, n)
+
+<span class="c"># phase 2: the max is at index 0. Swap it to the end, shrink the heap,</span>
+<span class="c"># and repair the root. n times. O(n log n).</span>
+<span class="k">for</span> end <span class="k">in</span> <span class="k">range</span>(n - <span class="n">1</span>, <span class="n">0</span>, -<span class="n">1</span>):
+    items[<span class="n">0</span>], items[end] = items[end], items[<span class="n">0</span>]
+    sift_down(<span class="n">0</span>, end)         <span class="c"># `end` is now outside the heap</span>
+
+<span class="c"># The sorted region grows from the right as the heap shrinks from</span>
+<span class="c"># the left. They share one array and never overlap.</span></code></pre>
+      </div>
+      <p>In practice it's slower than quicksort — sifting jumps around the array, defeating the cache — so it's rarely the default. But it's the safety net: <strong>introsort</strong>, used by C++'s <code>std::sort</code>, runs quicksort and switches to heap sort if the recursion gets too deep. Quicksort's speed with heap sort's guarantee.</p>
+    </section>
+
+    <!-- 06 -->
+    <section id="bound">
+      <h2><span class="num">06</span>The lower bound</h2>
+      <p>Every complexity claim so far has meant "the best anyone has found". This one is different. <strong>No comparison-based sort can beat O(n log n)</strong> — not now, not ever. Here's the argument, in three steps.</p>
+      <ul class="plain">
+        <li>There are <strong>n!</strong> possible orderings of n distinct items. Exactly one is sorted, and the algorithm must be able to reach all of them.</li>
+        <li>Each comparison returns one bit — yes or no. In the best case it eliminates <em>half</em> the remaining possibilities.</li>
+        <li>To narrow n! possibilities down to one, you need at least <strong>log₂(n!)</strong> comparisons. No cleverness escapes this; it's counting.</li>
+      </ul>
+      <p>By Stirling's approximation, log₂(n!) ≈ n log₂n − 1.44n. The demo computes both exactly:</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>n</th><th>log₂(n!) — the floor</th><th>n·log₂n</th><th>Ratio</th></tr></thead>
+          <tbody>
+            <tr><td class="numeric">10</td><td class="numeric">22</td><td class="numeric">33</td><td class="numeric">0.656</td></tr>
+            <tr><td class="numeric">100</td><td class="numeric">525</td><td class="numeric">664</td><td class="numeric">0.790</td></tr>
+            <tr><td class="numeric">1,000</td><td class="numeric">8,529</td><td class="numeric">9,966</td><td class="numeric">0.856</td></tr>
+            <tr><td class="numeric">10,000</td><td class="numeric">118,458</td><td class="numeric">132,877</td><td class="numeric">0.891</td></tr>
+            <tr><td class="numeric">100,000</td><td class="numeric">1,516,704</td><td class="numeric">1,660,964</td><td class="numeric">0.913</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The ratio climbs toward 1, so the two are the same order. Merge sort and heap sort hit this floor — they are <strong>asymptotically optimal</strong>, and any future "better" comparison sort can only improve the constant.</p>
+      <div class="note">
+        <span class="label">Read the proof carefully</span>
+        <p>It says <em>comparison-based</em>. Every word of it depends on the algorithm learning about the data only by asking "is a &lt; b?". An algorithm that learns something else — that uses a value directly, rather than comparing it — is not bound by any of this. Which is the next section.</p>
+      </div>
+    </section>
+
+    <!-- 07 -->
+    <section id="linear">
+      <h2><span class="num">07</span>Breaking the bound by not comparing</h2>
+      <p>Counting sort never asks "is a &lt; b?". It uses each value as an <strong>array index</strong> — part 01's address arithmetic, turning a value straight into a position.</p>
+      <div class="codeblock">
+        <div class="filename"><span>counting_sort</span><span>O(n + k), zero comparisons</span></div>
+        <pre><code><span class="k">def</span> <span class="f">counting_sort</span>(items):
+    low, high = <span class="k">min</span>(items), <span class="k">max</span>(items)
+    counts = [<span class="n">0</span>] * (high - low + <span class="n">1</span>)
+
+    <span class="k">for</span> value <span class="k">in</span> items:
+        counts[value - low] += <span class="n">1</span>       <span class="c"># the VALUE is the index</span>
+
+    out = []
+    <span class="k">for</span> offset, count <span class="k">in</span> <span class="k">enumerate</span>(counts):
+        out.extend([low + offset] * count)
+    <span class="k">return</span> out
+
+
+<span class="c"># 200 values in [0,50]:</span>
+<span class="c">#   counting_sort   0 comparisons, 400 moves</span>
+<span class="c">#   merge_sort      1,281 comparisons</span></code></pre>
+      </div>
+      <p><strong>The catch is k.</strong> The array is sized by the value <em>range</em>, not the item count. Sorting three numbers between 0 and a billion would allocate a billion counters. Counting sort wins when k is comparable to n — ages, grades, pixel values, bytes.</p>
+
+      <h3>Radix sort — counting sort, one digit at a time</h3>
+      <p>Sort by the last digit, then the next, and so on. It works <em>only</em> because each pass is stable: the ordering established by earlier digits survives later passes.</p>
+      <div class="codeblock">
+        <div class="filename"><span>radix_sort</span><span>stability is load-bearing here</span></div>
+        <pre><code>place = <span class="n">1</span>
+<span class="k">while</span> <span class="k">max</span>(out) // place &gt; <span class="n">0</span>:
+    buckets = [[] <span class="k">for</span> _ <span class="k">in</span> <span class="k">range</span>(<span class="n">10</span>)]
+    <span class="k">for</span> value <span class="k">in</span> out:
+        buckets[(value // place) % <span class="n">10</span>].append(value)   <span class="c"># stable: appended</span>
+    out = [v <span class="k">for</span> bucket <span class="k">in</span> buckets <span class="k">for</span> v <span class="k">in</span> bucket]   <span class="c"># in arrival order</span>
+    place *= <span class="n">10</span>
+
+<span class="c"># 170 45 75 90 802 24 2 66</span>
+<span class="c">#   by 1s:   90 802 2 24 45 75 66 170</span>
+<span class="c">#   by 10s:  802 2 24 45 66 170 75 90</span>
+<span class="c">#   by 100s: 2 24 45 66 75 90 170 802   <- done</span></code></pre>
+      </div>
+      <p>In the benchmark, radix sort beat every comparison sort — <strong>1.8 ms vs 6.7 ms</strong> for quicksort on 2,000 integers. Real, but conditional: it needs fixed-width keys, so it works on integers and fixed-length strings and not on arbitrary objects with a custom comparator.</p>
+      <div class="note">
+        <span class="label">The honest summary</span>
+        <p>Linear-time sorts aren't magic and they aren't cheating. They buy their speed by <em>assuming something about the data</em> — bounded range, fixed-width keys — that a general comparison sort cannot assume. Every speedup in this series is a trade, and this one is no exception.</p>
+      </div>
+    </section>
+
+    <!-- 08 -->
+    <section id="stable">
+      <h2><span class="num">08</span>Stability</h2>
+      <p>A sort is <strong>stable</strong> if equal elements keep their original relative order. It sounds pedantic until you need to sort by two things.</p>
+      <div class="codeblock">
+        <div class="filename"><span>from the demo</span><span>same records, same key, two sorts</span></div>
+        <pre><code>records  [('Ada','B'), ('Bo','A'), ('Cy','B'),
+          ('Dee','A'), ('Eli','B'), ('Fay','A')]
+
+sorted by grade only:
+  stable    ['Bo', 'Dee', 'Fay', 'Ada', 'Cy', 'Eli']
+  unstable  ['Fay', 'Bo', 'Dee', 'Cy', 'Eli', 'Ada']</code></pre>
+      </div>
+      <p>Both outputs are correctly sorted by grade — every A precedes every B. Only the stable one preserves Bo before Dee before Fay, and Ada before Cy before Eli, exactly as they appeared in the input.</p>
+      <p>That property is what makes <strong>multi-key sorting</strong> work by simple composition:</p>
+      <div class="codeblock">
+        <div class="filename"><span>multi-key</span><span>sort by the LEAST significant key first</span></div>
+        <pre><code><span class="c"># "by grade, and within each grade alphabetically"</span>
+records.sort(key=<span class="k">lambda</span> r: r[<span class="n">0</span>])      <span class="c"># 1. by name</span>
+records.sort(key=<span class="k">lambda</span> r: r[<span class="n">1</span>])      <span class="c"># 2. by grade — names survive</span>
+
+<span class="c"># Only works because step 2 is stable. With an unstable sort,</span>
+<span class="c"># step 2 would scramble everything step 1 achieved.</span>
+
+<span class="c"># One pass with a tuple key does the same thing and is clearer:</span>
+records.sort(key=<span class="k">lambda</span> r: (r[<span class="n">1</span>], r[<span class="n">0</span>]))</code></pre>
+      </div>
+      <p>Which sorts are stable? <strong>Insertion, bubble, merge, counting, radix, Timsort.</strong> Not stable: <strong>selection, quick, heap</strong> — all three move elements over long distances, jumping past equal elements without recording that they did.</p>
+      <div class="note warn">
+        <span class="label">Radix sort depends on it</span>
+        <p>Stability isn't a nice-to-have for radix sort, it's the mechanism. If the digit passes weren't stable, sorting by tens would destroy the ones ordering and the algorithm would produce garbage.</p>
+      </div>
+    </section>
+
+    <!-- 09 -->
+    <section id="timsort">
+      <h2><span class="num">09</span>Timsort: what <code>sorted()</code> actually does</h2>
+      <p>Python's sort, written by Tim Peters in 2002 and since adopted by Java, Android, V8, Swift and Rust. It starts from one observation: <strong>real data is almost never random.</strong> It arrives partly ordered — appended chronologically, previously sorted by something else, mostly-sorted with a few edits.</p>
+      <p>So Timsort looks for <em>runs</em> of already-ordered elements and merges them, rather than pretending the input is chaos:</p>
+      <ul class="plain">
+        <li><strong>Find natural runs.</strong> Scan for consecutive ascending (or strictly descending, which it reverses in place) stretches.</li>
+        <li><strong>Extend short runs</strong> to a minimum length using <em>insertion sort</em> — §02's adaptive quadratic, used exactly where quadratic is cheapest.</li>
+        <li><strong>Merge runs</strong> under rules that keep the merge tree balanced.</li>
+        <li><strong>Gallop</strong> when one run is consistently winning: instead of comparing one at a time, jump ahead exponentially — part 07's exponential search, inside a sort.</li>
+      </ul>
+      <div class="figure">
+        <div class="bars">
+          <div class="bar"><span class="who">random</span><span class="track"><span class="fill slow" style="width:100%"></span></span><span class="num">167.2 ms</span></div>
+          <div class="bar"><span class="who">nearly sorted</span><span class="track"><span class="fill ok" style="width:15.2%"></span></span><span class="num">25.4 ms</span></div>
+          <div class="bar"><span class="who">reversed</span><span class="track"><span class="fill ok" style="width:14.4%"></span></span><span class="num">24.1 ms</span></div>
+          <div class="bar"><span class="who">already sorted</span><span class="track"><span class="fill ok" style="width:13.9%"></span></span><span class="num">23.2 ms</span></div>
+        </div>
+        <p class="caption"><code>sorted()</code> on <b>one million</b> floats. Same function, same size, 7× spread. Sorted input is one long run — O(n). <b>Reversed</b> is nearly as fast: Timsort detects a descending run and reverses it in place, rather than doing n² work like a naive sort would.</p>
+      </div>
+      <p>That reversed-input result is the tell. An algorithm that treated its input as arbitrary could not possibly produce this table.</p>
+    </section>
+
+    <!-- 10 -->
+    <section id="practice">
+      <h2><span class="num">10</span>In practice</h2>
+      <div class="codeblock">
+        <div class="filename"><span>Python sorting</span><span>what you will actually write</span></div>
+        <pre><code>sorted(items)                       <span class="c"># new list, original untouched</span>
+items.sort()                        <span class="c"># in place, returns None (!)</span>
+sorted(items, reverse=<span class="k">True</span>)         <span class="c"># descending</span>
+
+<span class="c"># key= computes the sort value ONCE per item — never use cmp-style</span>
+sorted(words, key=<span class="k">len</span>)
+sorted(words, key=<span class="k">str</span>.lower)
+sorted(people, key=<span class="k">lambda</span> p: (p.dept, -p.salary, p.name))
+
+<span class="k">from</span> operator <span class="k">import</span> itemgetter, attrgetter
+sorted(rows, key=itemgetter(<span class="n">1</span>, <span class="n">0</span>))    <span class="c"># faster than a lambda</span>
+sorted(people, key=attrgetter(<span class="s">"age"</span>))
+
+<span class="c"># Don't sort just to get the top few — O(n log k), not O(n log n):</span>
+<span class="k">import</span> heapq
+heapq.nlargest(<span class="n">10</span>, items)
+heapq.nsmallest(<span class="n">3</span>, people, key=attrgetter(<span class="s">"age"</span>))
+
+<span class="c"># Keeping a list sorted as items arrive — part 07's bisect:</span>
+<span class="k">import</span> bisect
+bisect.insort(sorted_list, value)   <span class="c"># O(log n) to find, O(n) to insert</span></code></pre>
+      </div>
+      <p>The benchmark makes the practical point bluntly — 2,000 integers:</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Implementation</th><th>Time</th></tr></thead>
+          <tbody>
+            <tr><td class="op">bubble_sort</td><td class="numeric">449.0 ms</td></tr>
+            <tr><td class="op">insertion_sort</td><td class="numeric">301.7 ms</td></tr>
+            <tr><td class="op">merge_sort</td><td class="numeric">8.2 ms</td></tr>
+            <tr><td class="op">quick_sort</td><td class="numeric">6.7 ms</td></tr>
+            <tr><td class="op">radix_sort</td><td class="numeric">1.8 ms</td></tr>
+            <tr><td class="op">sorted()</td><td class="numeric">0.154 ms</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>That last row is not a fair <em>algorithmic</em> comparison — <code>sorted()</code> is compiled C and the rest is interpreted Python. It is a perfectly fair <em>practical</em> one. Write these to understand them; then call <code>sorted()</code>.</p>
+    </section>
+
+    <!-- 11 -->
+    <section id="langs">
+      <h2><span class="num">11</span>The same sort, two languages</h2>
+      <p>Python and JavaScript both run <strong>Timsort</strong> underneath — CPython since 2.3, V8 since 2018. The algorithm from §09 is identical. The APIs are not, and one difference is a genuine trap.</p>
+
+      <h3>JavaScript's default comparator stringifies everything</h3>
+      <div class="codeblock">
+        <div class="filename"><span>sort_compare.js</span><span>the one that bites</span></div>
+        <pre><code>[<span class="n">10</span>, <span class="n">9</span>, <span class="n">80</span>, <span class="n">1</span>, <span class="n">700</span>].sort()              <span class="c">// [1, 10, 700, 80, 9]   WRONG</span>
+[<span class="n">10</span>, <span class="n">9</span>, <span class="n">80</span>, <span class="n">1</span>, <span class="n">700</span>].sort((a, b) =&gt; a - b)  <span class="c">// [1, 9, 10, 80, 700]   right</span>
+
+<span class="c">// With no comparator, every element is converted to a STRING and</span>
+<span class="c">// compared as UTF-16 code units. "10" &lt; "9" is true, so the numbers</span>
+<span class="c">// come out in an order that looks almost right — which is worse.</span></code></pre>
+      </div>
+      <p>Python has no equivalent trap: <code>sorted()</code> compares values with <code>&lt;</code> using each type's own rules. <strong>In JavaScript, always pass a comparator when sorting numbers.</strong></p>
+
+      <h3>The API, side by side</h3>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th></th><th>Python</th><th>JavaScript</th></tr></thead>
+          <tbody>
+            <tr><td class="op">Default order</td><td>Native <code>&lt;</code> per type</td><td><strong>Stringified</strong>, always</td></tr>
+            <tr><td class="op">Sort in place</td><td class="op">list.sort()</td><td class="op">arr.sort()</td></tr>
+            <tr><td class="op">Returns</td><td class="op"><strong>None</strong></td><td class="op"><strong>the same array</strong></td></tr>
+            <tr><td class="op">Non-mutating</td><td class="op">sorted(x)</td><td class="op">x.toSorted() <span class="chip mid">ES2023</span></td></tr>
+            <tr><td class="op">Customise with</td><td class="op">key=</td><td>a comparator</td></tr>
+            <tr><td class="op">Stable</td><td>Always</td><td>Since <span class="chip mid">ES2019</span></td></tr>
+            <tr><td class="op">Mixed types</td><td><code>TypeError</code>, loudly</td><td>Silently coerced</td></tr>
+            <tr><td class="op">Locale-aware</td><td>Not built in</td><td class="op">a.localeCompare(b)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The return values are opposite in a way that catches people both directions. Python's <code>None</code> makes <code>items = items.sort()</code> silently destroy your list (trap 1 in §12). JavaScript returning the array makes chaining work — while hiding the fact that it mutated the original.</p>
+
+      <h3><code>key=</code> is called once. A comparator is not.</h3>
+      <p>This is the difference that actually affects performance. Python's <code>key=</code> computes one value per item; a JavaScript comparator runs on every comparison the sort makes. Measured on 1,000 random floats:</p>
+      <div class="figure">
+        <div class="bars">
+          <div class="bar"><span class="who">JS comparator</span><span class="track"><span class="fill slow" style="width:100%"></span></span><span class="num">8,641</span></div>
+          <div class="bar"><span class="who">Python key=</span><span class="track"><span class="fill ok" style="width:11.6%"></span></span><span class="num">1,000</span></div>
+        </div>
+        <p class="caption">Calls to your function while sorting 1,000 items. Python calls <b>key= exactly n times</b>; the JS comparator ran <b>8.6× per item</b>, because that is how many comparisons Timsort needed.</p>
+      </div>
+      <div class="codeblock">
+        <div class="filename"><span>expensive keys</span><span>decorate by hand in JS</span></div>
+        <pre><code><span class="c"># Python — expensive() runs n times</span>
+<span class="k">sorted</span>(files, key=<span class="k">lambda</span> f: expensive(f))
+
+<span class="c">// JS, naive — expensive() runs ~2 x 8.6n times</span>
+files.sort((a, b) =&gt; expensive(a) - expensive(b));
+
+<span class="c">// JS, decorate-sort-undecorate — expensive() runs n times</span>
+files.map(f =&gt; [expensive(f), f])
+     .sort((a, b) =&gt; a[<span class="n">0</span>] - b[<span class="n">0</span>])
+     .map(pair =&gt; pair[<span class="n">1</span>]);</code></pre>
+      </div>
+      <p>Python's <code>key=</code> <em>is</em> decorate-sort-undecorate, done for you by the interpreter. That is why it exists rather than a <code>cmp=</code> parameter — which Python had until 3.0 and deliberately removed.</p>
+
+      <h3>Multi-key: tuple versus <code>||</code> chain</h3>
+      <div class="codeblock">
+        <div class="filename"><span>by dept, then salary desc, then name</span><span>same result, different shape</span></div>
+        <pre><code><span class="c"># Python — a tuple key, and stability does the rest</span>
+<span class="k">sorted</span>(people, key=<span class="k">lambda</span> p: (p.dept, -p.salary, p.name))
+
+<span class="c">// JavaScript — fall through on 0, which is falsy</span>
+people.sort((x, y) =&gt;
+  x.dept.localeCompare(y.dept)
+  || y.salary - x.salary
+  || x.name.localeCompare(y.name));</code></pre>
+      </div>
+      <p>The <code>||</code> chain reads oddly until you see why it works: a comparator returns <code>0</code> for "equal", <code>0</code> is falsy, so evaluation falls through to the next tie-breaker. Note also that descending is <code>-p.salary</code> in Python but <code>y.salary - x.salary</code> in JS — you reverse the operands, not the value.</p>
+
+      <h3>Two more JavaScript surprises</h3>
+      <div class="codeblock">
+        <div class="filename"><span>undefined and strings</span><span>both verified in sort_compare.js</span></div>
+        <pre><code>[<span class="n">3</span>, undefined, <span class="n">1</span>].sort((a, b) =&gt; a - b)   <span class="c">// [1, 3, undefined]</span>
+<span class="c">// The comparator is called exactly ONCE. undefined is moved to the end</span>
+<span class="c">// BEFORE sorting begins, so your comparator cannot control it at all.</span>
+<span class="c">// Array holes are placed after that. Python raises TypeError on</span>
+<span class="c">// [3, None, 1] instead — loud beats silent.</span>
+
+[<span class="s">"banana"</span>, <span class="s">"Apple"</span>, <span class="s">"cherry"</span>, <span class="s">"Ärger"</span>].sort()
+<span class="c">// ["Apple", "banana", "cherry", "Ärger"]   Ä sorts AFTER z</span>
+
+<span class="c">// .sort((a, b) =&gt; a.localeCompare(b))</span>
+<span class="c">// ["Apple", "Ärger", "banana", "cherry"]   what a human expects</span></code></pre>
+      </div>
+      <p>Python's string default has the same code-point behaviour — <code>sorted(words)</code> gives the identical wrong-looking order — but ships no <code>localeCompare</code>. For human-facing sorted output you need <code>locale.strxfrm</code> or PyICU.</p>
+
+      <h3>What everyone else runs</h3>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Language</th><th>Algorithm</th><th>Stable?</th></tr></thead>
+          <tbody>
+            <tr><td class="op">Python</td><td>Timsort</td><td>Yes</td></tr>
+            <tr><td class="op">JavaScript (V8)</td><td>Timsort</td><td>Yes, since ES2019</td></tr>
+            <tr><td class="op">Java — objects</td><td>Timsort</td><td>Yes</td></tr>
+            <tr><td class="op">Java — primitives</td><td>Dual-pivot quicksort</td><td><strong>No</strong></td></tr>
+            <tr><td class="op">C++ <code>std::sort</code></td><td>Introsort</td><td><strong>No</strong></td></tr>
+            <tr><td class="op">C++ <code>std::stable_sort</code></td><td>Merge sort</td><td>Yes</td></tr>
+            <tr><td class="op">Go</td><td>pdqsort</td><td><strong>No</strong> (<code>SliceStable</code> is)</td></tr>
+            <tr><td class="op">Rust <code>sort</code></td><td>Driftsort</td><td>Yes</td></tr>
+            <tr><td class="op">Rust <code>sort_unstable</code></td><td>Ipnsort</td><td><strong>No</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Every algorithm in that column appeared earlier on this page. Introsort is §04's quicksort with §05's heap sort as its safety net; pdqsort and driftsort are the same idea refined. Java's split is the clearest statement of the trade: primitives cannot be told apart when equal, so stability is meaningless and it takes the faster unstable sort.</p>
+    </section>
+
+    <!-- 12 -->
+    <section id="traps">
+      <h2><span class="num">12</span>Five traps</h2>
+
+      <h3>1. <code>items.sort()</code> returns <code>None</code></h3>
+      <div class="codeblock">
+        <div class="filename"><span>the daily mistake</span><span>in-place methods return None</span></div>
+        <pre><code>items = items.sort()        <span class="c"># BROKEN — items is now None</span>
+items.sort()                <span class="c"># correct — sorts in place</span>
+items = sorted(items)       <span class="c"># correct — returns a new list</span></code></pre>
+      </div>
+
+      <h3>2. Sorting inside a loop</h3>
+      <p>Re-sorting after every insertion turns O(n log n) into O(n² log n). If items arrive continuously, use <code>bisect.insort</code>, a heap, or sort once at the end.</p>
+
+      <h3>3. Sorting to find the top k</h3>
+      <p>A full sort for the three largest items is O(n log n) work for an O(n log k) job. <code>heapq.nlargest(3, items)</code>, and for a single extreme value plain <code>max()</code> is O(n).</p>
+
+      <h3>4. Assuming <code>sorted()</code> is free</h3>
+      <p>It's the fastest sort you'll get in Python, but it's still O(n log n) and it still allocates a new list. Calling it inside a hot loop on unchanged data is a common and invisible cost.</p>
+
+      <h3>5. Relying on stability you didn't verify</h3>
+      <div class="codeblock">
+        <div class="filename"><span>portability</span><span>the guarantee varies by language</span></div>
+        <pre><code><span class="c"># Python: sorted() and list.sort() ARE guaranteed stable. Rely on it.</span>
+<span class="c"># C++:    std::sort is NOT. std::stable_sort is.</span>
+<span class="c"># Java:   Arrays.sort is stable for objects, NOT for primitives.</span>
+
+<span class="c"># If in doubt, make the order explicit rather than assumed:</span>
+sorted(records, key=<span class="k">lambda</span> r: (r.grade, r.name))</code></pre>
+      </div>
+    </section>
+
+    <!-- 13 -->
+    <section id="drills">
+      <h2><span class="num">13</span>Drills</h2>
+      <p>For each, name the constraint that decides the algorithm before writing code — value range, stability, memory, or how sorted the input already is.</p>
+      <div class="drills">
+        <div class="drill"><div><b>Merge k sorted lists</b><span>A heap of the k front elements. O(n log k), not O(n log n).</span></div></div>
+        <div class="drill"><div><b>Sort colours (0, 1, 2) in one pass</b><span>The Dutch national flag problem. Three pointers, O(n), O(1) space — no counting array.</span></div></div>
+        <div class="drill"><div><b>Kth largest element</b><span>Quickselect: quicksort's partition, recursing into one side only. O(n) average.</span></div></div>
+        <div class="drill"><div><b>Sort a nearly-sorted array</b><span>Each element is at most k from its place. A heap of size k does it in O(n log k).</span></div></div>
+        <div class="drill"><div><b>Count inversions</b><span>How far from sorted is this? Merge sort counts them for free during the merge.</span></div></div>
+        <div class="drill"><div><b>Sort a linked list</b><span>Merge sort — no random access needed, so quicksort and heap sort are both out. Part 02 meets part 08.</span></div></div>
+      </div>
+      <div class="note">
+        <span class="label">Where this arc goes next</span>
+        <p>Merge sort and quicksort are both <em>divide and conquer</em>: break the problem into independent subproblems, solve each, combine. The next algorithm family gives that up — dynamic programming handles subproblems that <strong>overlap</strong>, where the naive recursion recomputes the same answer exponentially many times, and a dict from part 04 collapses it back to linear.</p>
+      </div>
+    </section>
+
+  </article>
+
+  <footer>sorting.html · algorithms 02 · series part 08 · run <code>python3 sorting.py</code> and <code>node sort_compare.js</code></footer>
+
+</div>

@@ -1,0 +1,731 @@
+<title>Arrays in Contiguous Memory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+
+<style>
+/* ---------- tokens: light is the base, both dark states re-declare ---------- */
+:root {
+  --bg:        #EDF0EE;
+  --surface:   #FAFBF9;
+  --surface-2: #E2E8E5;
+  --ink:       #12201E;
+  --muted:     #576B67;
+  --line:      #C8D3CF;
+  --line-soft: #DDE4E1;
+  --accent:    #0B6E6A;
+  --accent-2:  #D3E7E4;
+  --hot:       #B4400C;
+  --hot-2:     #F5DFD2;
+  --ok:        #2E6B4F;
+  --ok-2:      #D7E8DE;
+  --code-bg:   #F3F6F4;
+  --shadow:    0 1px 2px rgba(18,32,30,.06), 0 8px 24px rgba(18,32,30,.05);
+
+  --sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --serif: "Fraunces", ui-serif, Georgia, "Times New Roman", serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg:        #0B1413;
+    --surface:   #111D1B;
+    --surface-2: #182724;
+    --ink:       #E5ECE9;
+    --muted:     #93A6A1;
+    --line:      #27403B;
+    --line-soft: #1C2E2B;
+    --accent:    #56D3C6;
+    --accent-2:  #10332F;
+    --hot:       #F09760;
+    --hot-2:     #38231A;
+    --ok:        #6FCB9B;
+    --ok-2:      #13301F;
+    --code-bg:   #0E1A18;
+    --shadow:    0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.28);
+  }
+}
+:root[data-theme="dark"] {
+  --bg:        #0B1413;
+  --surface:   #111D1B;
+  --surface-2: #182724;
+  --ink:       #E5ECE9;
+  --muted:     #93A6A1;
+  --line:      #27403B;
+  --line-soft: #1C2E2B;
+  --accent:    #56D3C6;
+  --accent-2:  #10332F;
+  --hot:       #F09760;
+  --hot-2:     #38231A;
+  --ok:        #6FCB9B;
+  --ok-2:      #13301F;
+  --code-bg:   #0E1A18;
+  --shadow:    0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.28);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 17px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+
+/* ---------- shell ---------- */
+.shell {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 24px 96px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 48px;
+}
+@media (min-width: 1060px) {
+  .shell { grid-template-columns: 200px minmax(0, 70ch); justify-content: center; align-items: start; }
+}
+
+/* ---------- masthead ---------- */
+.masthead { grid-column: 1 / -1; padding: 72px 0 40px; border-bottom: 1px solid var(--line); }
+.eyebrow {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin: 0 0 18px;
+}
+.masthead h1 {
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: clamp(46px, 8vw, 88px);
+  line-height: .95;
+  letter-spacing: -.02em;
+  margin: 0;
+  text-wrap: balance;
+}
+.masthead h1 em { font-style: italic; color: var(--accent); }
+.standfirst {
+  font-size: 20px;
+  line-height: 1.5;
+  color: var(--muted);
+  max-width: 54ch;
+  margin: 24px 0 0;
+}
+.meta {
+  display: flex; flex-wrap: wrap; gap: 10px;
+  margin: 28px 0 0;
+  font-family: var(--mono); font-size: 12px;
+}
+.meta span {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 12px;
+  color: var(--muted);
+}
+
+/* ---------- section rail ---------- */
+.rail { display: none; }
+@media (min-width: 1060px) {
+  .rail {
+    display: block;
+    position: sticky; top: 32px;
+    font-family: var(--mono); font-size: 12.5px;
+    padding-top: 8px;
+  }
+  .rail ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+  .rail a {
+    color: var(--muted); text-decoration: none;
+    display: grid; grid-template-columns: 22px 1fr; gap: 6px;
+    border-left: 2px solid transparent; padding-left: 10px; margin-left: -12px;
+  }
+  .rail a:hover { color: var(--ink); border-left-color: var(--accent); }
+  .rail a b { color: var(--accent); font-weight: 500; }
+}
+
+/* ---------- article ---------- */
+article { display: grid; gap: 56px; padding-top: 56px; min-width: 0; }
+section { display: grid; gap: 18px; scroll-margin-top: 24px; min-width: 0; }
+
+h2 {
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 31px;
+  line-height: 1.15;
+  letter-spacing: -.015em;
+  margin: 0;
+  text-wrap: balance;
+}
+h2 .num {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent);
+  display: block;
+  margin-bottom: 8px;
+  letter-spacing: .1em;
+}
+h3 {
+  font-family: var(--sans);
+  font-weight: 600;
+  font-size: 16px;
+  letter-spacing: .01em;
+  margin: 12px 0 -6px;
+}
+p { margin: 0; max-width: 66ch; }
+a { color: var(--accent); }
+strong { font-weight: 600; }
+code {
+  font-family: var(--mono);
+  font-size: .88em;
+  background: var(--surface-2);
+  padding: .12em .38em;
+  border-radius: 4px;
+}
+
+ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 8px; max-width: 66ch; }
+ul.plain li::marker { color: var(--accent); }
+
+/* ---------- memory diagram ---------- */
+.figure { display: grid; gap: 12px; margin: 6px 0; min-width: 0; }
+.figscroll { overflow-x: auto; padding-bottom: 6px; }
+.memfig { display: grid; gap: 5px; min-width: 460px; }
+.memrow { display: grid; grid-template-columns: repeat(var(--cols, 6), 1fr); gap: 6px; }
+.memrow > * {
+  font-family: var(--mono);
+  font-size: 12px;
+  text-align: center;
+  padding: 4px 2px;
+  color: var(--muted);
+}
+.memrow.slots > * {
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 14px 2px;
+  box-shadow: var(--shadow);
+}
+.memrow.slots > .hit  { border-color: var(--accent); background: var(--accent-2); color: var(--ink); }
+.memrow.slots > .move { border-color: var(--hot);   background: var(--hot-2);    color: var(--ink); }
+.memrow.slots > .gap  { border-style: dashed; color: var(--muted); background: transparent; box-shadow: none; }
+.arrows > * { color: var(--hot); font-size: 14px; }
+.caption {
+  font-family: var(--mono); font-size: 12.5px; line-height: 1.55;
+  color: var(--muted); max-width: 70ch;
+}
+.caption b { color: var(--ink); font-weight: 500; }
+
+/* ---------- callout ---------- */
+.note {
+  border-left: 3px solid var(--accent);
+  background: var(--surface);
+  padding: 16px 20px;
+  border-radius: 0 8px 8px 0;
+  display: grid; gap: 8px;
+  box-shadow: var(--shadow);
+}
+.note.warn { border-left-color: var(--hot); }
+.note .label {
+  font-family: var(--mono); font-size: 11px; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--accent);
+}
+.note.warn .label { color: var(--hot); }
+.note p { font-size: 16px; }
+
+/* ---------- table ---------- */
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 15px; }
+th, td { text-align: left; padding: 11px 16px; border-bottom: 1px solid var(--line-soft); }
+thead th {
+  font-family: var(--mono); font-size: 11px; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--muted); font-weight: 500;
+  background: var(--surface-2); border-bottom: 1px solid var(--line);
+}
+tbody tr:last-child td { border-bottom: 0; }
+td.op { font-family: var(--mono); font-size: 13.5px; }
+.big { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 13.5px; font-weight: 500; }
+.chip {
+  display: inline-block;
+  font-family: var(--mono); font-size: 12px; font-weight: 500;
+  padding: 2px 9px; border-radius: 4px;
+}
+.chip.fast { background: var(--ok-2);  color: var(--ok); }
+.chip.slow { background: var(--hot-2); color: var(--hot); }
+.chip.mid  { background: var(--accent-2); color: var(--accent); }
+
+/* ---------- code ---------- */
+.codeblock {
+  background: var(--code-bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.codeblock .filename {
+  font-family: var(--mono); font-size: 11.5px; letter-spacing: .08em;
+  color: var(--muted);
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+  display: flex; justify-content: space-between; gap: 12px;
+}
+.codeblock pre { margin: 0; padding: 18px 16px; overflow-x: auto; }
+.codeblock code {
+  font-family: var(--mono); font-size: 13.5px; line-height: 1.7;
+  background: none; padding: 0; color: var(--ink);
+  display: block; white-space: pre;
+}
+.c  { color: var(--muted); font-style: italic; }   /* comment */
+.k  { color: var(--accent); font-weight: 500; }    /* keyword */
+.s  { color: var(--hot); }                         /* string  */
+.n  { color: var(--ok); }                          /* number  */
+.f  { font-weight: 600; }                          /* def name */
+
+/* ---------- closing ---------- */
+.drills { display: grid; gap: 10px; counter-reset: drill; }
+.drill {
+  display: grid; grid-template-columns: 30px 1fr; gap: 14px;
+  padding: 14px 18px 14px 14px;
+  background: var(--surface); border: 1px solid var(--line-soft); border-radius: 8px;
+}
+.drill::before {
+  counter-increment: drill; content: counter(drill, decimal-leading-zero);
+  font-family: var(--mono); font-size: 12px; color: var(--accent); padding-top: 4px;
+}
+.drill b { font-weight: 600; }
+.drill span { display: block; color: var(--muted); font-size: 15px; }
+
+footer {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--line);
+  padding-top: 22px; margin-top: 16px;
+  font-family: var(--mono); font-size: 12.5px; color: var(--muted);
+}
+</style>
+
+<div class="shell">
+
+  <header class="masthead">
+    <p class="eyebrow">Data Structures &amp; Algorithms · 01</p>
+    <h1>The <em>array</em>, one block of memory</h1>
+    <p class="standfirst">Every other data structure is a reaction to this one. Understand why an array is fast at exactly one thing and slow at another, and half of algorithm design stops being memorisation.</p>
+    <div class="meta">
+      <span>~15 min read</span>
+      <span>Python 3</span>
+      <span>runnable: arrays.py</span>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="Sections">
+    <ol>
+      <li><a href="#what"><b>01</b> What an array is</a></li>
+      <li><a href="#why"><b>02</b> Why indexing is O(1)</a></li>
+      <li><a href="#cost"><b>03</b> Cost of every operation</a></li>
+      <li><a href="#shift"><b>04</b> Insert and delete</a></li>
+      <li><a href="#grow"><b>05</b> Static vs dynamic</a></li>
+      <li><a href="#python"><b>06</b> Python's list, actually</a></li>
+      <li><a href="#build"><b>07</b> Build one yourself</a></li>
+      <li><a href="#patterns"><b>08</b> Core patterns</a></li>
+      <li><a href="#traps"><b>09</b> Traps</a></li>
+      <li><a href="#drills"><b>10</b> Drills</a></li>
+    </ol>
+  </nav>
+
+  <article>
+
+    <!-- 01 -->
+    <section id="what">
+      <h2><span class="num">01</span>What an array is</h2>
+      <p>An array is a run of elements stored <strong>side by side in memory</strong>, with no gaps. Three properties follow from that one sentence, and everything else in this page follows from those three:</p>
+      <ul class="plain">
+        <li><strong>Contiguous.</strong> Element 5 sits immediately after element 4. There are no pointers to follow.</li>
+        <li><strong>Homogeneous.</strong> Every slot is the same size, so the position of slot <em>i</em> can be calculated.</li>
+        <li><strong>Fixed length.</strong> The block was requested at one size. Growing it means finding a new block.</li>
+      </ul>
+      <div class="figure">
+        <div class="figscroll">
+          <div class="memfig" style="--cols:6">
+            <div class="memrow"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></div>
+            <div class="memrow slots"><span>12</span><span>7</span><span>93</span><span>4</span><span>28</span><span>61</span></div>
+            <div class="memrow"><span>0x1000</span><span>0x1008</span><span>0x1010</span><span>0x1018</span><span>0x1020</span><span>0x1028</span></div>
+          </div>
+        </div>
+        <p class="caption"><b>Top:</b> the index — a label you count with. <b>Middle:</b> the stored values. <b>Bottom:</b> the real memory address. Each slot here is 8 bytes, so the addresses step by 8 with perfect regularity. That regularity is the whole trick.</p>
+      </div>
+    </section>
+
+    <!-- 02 -->
+    <section id="why">
+      <h2><span class="num">02</span>Why indexing is O(1)</h2>
+      <p>Reaching <code>arr[i]</code> is not a search. The machine computes where the element must be:</p>
+      <div class="codeblock">
+        <div class="filename"><span>address arithmetic</span><span>one multiply, one add</span></div>
+        <pre><code>address = base_address + (index × item_size)
+
+arr[0]       →  0x1000 + 0 × 8  =  0x1000
+arr[5]       →  0x1000 + 5 × 8  =  0x1028
+arr[1000000] →  0x1000 + 1000000 × 8  =  0x7A2200</code></pre>
+      </div>
+      <p>The last line costs the same as the first. The array's length never enters the calculation, which is precisely what <strong>O(1)</strong> means — constant time, regardless of <em>n</em>.</p>
+      <div class="note">
+        <span class="label">The one thing to remember</span>
+        <p>Arrays trade flexibility for arithmetic. Because the layout is rigid, position becomes computable — and computable position is the fastest lookup there is. A linked list gives up that rigidity, and pays for it with O(n) access.</p>
+      </div>
+      <p>There is a second, quieter payoff. Reading one element pulls a whole <strong>cache line</strong> (typically 64 bytes) into the CPU cache, so the next few elements are already there. Looping over an array in order is often several times faster than looping over a linked list holding the same values, even though both are O(n) on paper.</p>
+    </section>
+
+    <!-- 03 -->
+    <section id="cost">
+      <h2><span class="num">03</span>Cost of every operation</h2>
+      <p>Read this table as a consequence of the layout, not as facts to memorise. Anything that only touches one slot is fast; anything that has to move the neighbours is slow.</p>
+      <div class="tablewrap">
+        <table>
+          <thead>
+            <tr><th>Operation</th><th>Time</th><th>Why</th></tr>
+          </thead>
+          <tbody>
+            <tr><td class="op">arr[i]</td><td><span class="chip fast">O(1)</span></td><td>Address is computed directly</td></tr>
+            <tr><td class="op">arr[i] = x</td><td><span class="chip fast">O(1)</span></td><td>Overwrite one slot in place</td></tr>
+            <tr><td class="op">len(arr)</td><td><span class="chip fast">O(1)</span></td><td>The count is stored, not counted</td></tr>
+            <tr><td class="op">append(x)</td><td><span class="chip fast">O(1)*</span></td><td>Amortized — occasional resize copies</td></tr>
+            <tr><td class="op">pop()</td><td><span class="chip fast">O(1)</span></td><td>Nothing after it to shift</td></tr>
+            <tr><td class="op">insert(0, x)</td><td><span class="chip slow">O(n)</span></td><td>Every element shifts right</td></tr>
+            <tr><td class="op">pop(0)</td><td><span class="chip slow">O(n)</span></td><td>Every element shifts left</td></tr>
+            <tr><td class="op">x in arr</td><td><span class="chip slow">O(n)</span></td><td>Unsorted — must scan</td></tr>
+            <tr><td class="op">binary search</td><td><span class="chip mid">O(log n)</span></td><td>Sorted only — halve each step</td></tr>
+            <tr><td class="op">arr.sort()</td><td><span class="chip mid">O(n log n)</span></td><td>Timsort</td></tr>
+            <tr><td class="op">arr[a:b]</td><td><span class="chip slow">O(b−a)</span></td><td>Slicing <em>copies</em>, it does not view</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="caption">* The asterisk on <b>append</b> is the subject of section 05, and it is the most interesting entry in the table.</p>
+    </section>
+
+    <!-- 04 -->
+    <section id="shift">
+      <h2><span class="num">04</span>Insert and delete: the shifting cost</h2>
+      <p>Contiguity is a promise: no gaps, ever. So inserting in the middle means every element to the right must physically move up one slot to keep that promise.</p>
+      <div class="figure">
+        <div class="figscroll">
+          <div class="memfig" style="--cols:7">
+            <div class="memrow"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></div>
+            <div class="memrow slots"><span>12</span><span>7</span><span class="move">93</span><span class="move">4</span><span class="move">28</span><span class="move">61</span><span class="gap">—</span></div>
+            <div class="memrow arrows"><span></span><span></span><span>→</span><span>→</span><span>→</span><span>→</span><span></span></div>
+            <div class="memrow slots"><span>12</span><span>7</span><span class="hit">55</span><span>93</span><span>4</span><span>28</span><span>61</span></div>
+          </div>
+        </div>
+        <p class="caption"><b>insert(2, 55)</b> — four elements move so one can be placed. Insert at the front of a million-element array and a million elements move. That is O(n), and it is why <code>insert(0, x)</code> in a loop is one of the most common accidental performance bugs.</p>
+      </div>
+      <p>Deleting is the same story in reverse: remove <code>arr[2]</code> and everything to its right shifts <em>left</em> to close the gap. At the very end of the array, though, there is nothing to the right — which is why <code>append</code> and <code>pop()</code> are the two cheap mutations.</p>
+      <div class="note warn">
+        <span class="label">Reach for the right tool</span>
+        <p>If you need fast inserts and removals at <em>both</em> ends, an array is the wrong shape. Use <code>collections.deque</code> — its <code>appendleft</code> and <code>popleft</code> are O(1), against O(n) for a list.</p>
+      </div>
+    </section>
+
+    <!-- 05 -->
+    <section id="grow">
+      <h2><span class="num">05</span>Static vs dynamic arrays</h2>
+      <p>A <strong>static array</strong> — C's <code>int arr[10]</code>, Java's <code>new int[10]</code> — has one fixed size for life. A <strong>dynamic array</strong> — Python's <code>list</code>, C++'s <code>vector</code>, Java's <code>ArrayList</code> — hides a static array inside and swaps it for a bigger one when it fills up.</p>
+      <p>The swap is not cheap: a new block is allocated and every existing element is copied across. So how is <code>append</code> still called O(1)?</p>
+      <div class="figure">
+        <div class="figscroll">
+          <div class="memfig" style="--cols:8">
+            <div class="memrow slots"><span>a</span><span class="gap">—</span><span class="gap">—</span><span class="gap">—</span><span class="gap">—</span><span class="gap">—</span><span class="gap">—</span><span class="gap">—</span></div>
+            <div class="memrow"><span>cap 1</span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+            <div class="memrow slots"><span>a</span><span>b</span><span class="gap">—</span><span class="gap">—</span><span class="gap">—</span><span class="gap">—</span><span class="gap">—</span><span class="gap">—</span></div>
+            <div class="memrow"><span>cap 2</span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+            <div class="memrow slots"><span>a</span><span>b</span><span>c</span><span>d</span><span class="gap">—</span><span class="gap">—</span><span class="gap">—</span><span class="gap">—</span></div>
+            <div class="memrow"><span>cap 4</span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+            <div class="memrow slots"><span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span></div>
+            <div class="memrow"><span>cap 8</span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+          </div>
+        </div>
+        <p class="caption">Capacity <b>doubles</b> rather than growing by a fixed step. Doubling means resizes get rarer exponentially: 1, 2, 4, 8, 16… To reach n elements you copy at most 2n items <em>in total</em>.</p>
+      </div>
+      <p>Spread that total across the n appends that caused it and each one costs a constant on average. That is <strong>amortized O(1)</strong>: an individual append can be slow, but a long run of them cannot be. Growing by a fixed <em>step</em> instead of doubling would make the same total O(n²) — the reason the doubling rule exists.</p>
+    </section>
+
+    <!-- 06 -->
+    <section id="python">
+      <h2><span class="num">06</span>Python's list, actually</h2>
+      <p>Python's <code>list</code> is a dynamic array — but of <strong>pointers</strong>, not of values. Each slot holds an 8-byte reference to an object living elsewhere on the heap. That is how one list can hold an int, a string and another list at once, and it is also why Python lists lose to C arrays on numeric work: the values themselves are not contiguous, only the pointers are.</p>
+      <p>When you need true packed numbers, Python offers two other options:</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Type</th><th>Stores</th><th>Use it when</th></tr></thead>
+          <tbody>
+            <tr><td class="op">list</td><td>Pointers to any objects</td><td>Default. Mixed or arbitrary data</td></tr>
+            <tr><td class="op">array.array</td><td>Raw values, one C type</td><td>Millions of numbers, memory matters</td></tr>
+            <tr><td class="op">numpy.ndarray</td><td>Raw values, N-dimensional</td><td>Maths on whole arrays at once</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="codeblock">
+        <div class="filename"><span>list_basics.py</span><span>the everyday operations</span></div>
+        <pre><code><span class="c"># create</span>
+nums = [<span class="n">3</span>, <span class="n">1</span>, <span class="n">4</span>, <span class="n">1</span>, <span class="n">5</span>, <span class="n">9</span>]
+zeros = [<span class="n">0</span>] * <span class="n">10</span>                  <span class="c"># ten zeros</span>
+squares = [x * x <span class="k">for</span> x <span class="k">in</span> <span class="k">range</span>(<span class="n">6</span>)]   <span class="c"># [0, 1, 4, 9, 16, 25]</span>
+
+<span class="c"># read — O(1)</span>
+nums[<span class="n">0</span>]          <span class="c"># 3   first</span>
+nums[-<span class="n">1</span>]         <span class="c"># 9   last, no len() needed</span>
+nums[<span class="n">1</span>:<span class="n">4</span>]        <span class="c"># [1, 4, 1]   a COPY, costs O(k)</span>
+nums[::-<span class="n">1</span>]       <span class="c"># reversed copy</span>
+
+<span class="c"># write</span>
+nums[<span class="n">0</span>] = <span class="n">99</span>          <span class="c"># O(1)  overwrite in place</span>
+nums.append(<span class="n">7</span>)        <span class="c"># O(1)  amortized</span>
+nums.insert(<span class="n">0</span>, <span class="n">7</span>)     <span class="c"># O(n)  shifts everything</span>
+nums.pop()            <span class="c"># O(1)  from the end</span>
+nums.pop(<span class="n">0</span>)          <span class="c"># O(n)  from the front</span>
+nums.remove(<span class="n">4</span>)       <span class="c"># O(n)  finds the value, then shifts</span>
+
+<span class="c"># search</span>
+<span class="n">9</span> <span class="k">in</span> nums           <span class="c"># O(n)  scans</span>
+nums.index(<span class="n">9</span>)        <span class="c"># O(n)  raises ValueError if absent</span>
+
+<span class="c"># iterate — prefer this over range(len(nums))</span>
+<span class="k">for</span> i, value <span class="k">in</span> <span class="k">enumerate</span>(nums):
+    <span class="k">print</span>(i, value)</code></pre>
+      </div>
+    </section>
+
+    <!-- 07 -->
+    <section id="build">
+      <h2><span class="num">07</span>Build one yourself</h2>
+      <p>The fastest way to internalise all of the above is to implement it. This class allocates a genuine fixed-size block with <code>ctypes</code> and manages the growth by hand — it is, in miniature, what CPython does in C.</p>
+      <div class="codeblock">
+        <div class="filename"><span>arrays.py</span><span>class DynamicArray</span></div>
+        <pre><code><span class="k">import</span> ctypes
+
+
+<span class="k">class</span> <span class="f">DynamicArray</span>:
+    <span class="s">"""A minimal re-implementation of Python's list."""</span>
+
+    <span class="k">def</span> <span class="f">__init__</span>(self):
+        self._n = <span class="n">0</span>                    <span class="c"># elements stored</span>
+        self._capacity = <span class="n">1</span>             <span class="c"># slots available</span>
+        self._block = self._make_block(<span class="n">1</span>)
+
+    <span class="c"># --- internals ---</span>
+
+    <span class="k">def</span> <span class="f">_make_block</span>(self, capacity):
+        <span class="k">return</span> (capacity * ctypes.py_object)()   <span class="c"># a real C array</span>
+
+    <span class="k">def</span> <span class="f">_resize</span>(self, capacity):
+        bigger = self._make_block(capacity)
+        <span class="k">for</span> i <span class="k">in</span> <span class="k">range</span>(self._n):        <span class="c"># O(n) copy — the costly step</span>
+            bigger[i] = self._block[i]
+        self._block = bigger
+        self._capacity = capacity
+
+    <span class="c"># --- public API ---</span>
+
+    <span class="k">def</span> <span class="f">__len__</span>(self):
+        <span class="k">return</span> self._n
+
+    <span class="k">def</span> <span class="f">__getitem__</span>(self, index):
+        <span class="s">"""O(1) — jump straight to the slot."""</span>
+        <span class="k">if</span> <span class="k">not</span> <span class="n">0</span> &lt;= index &lt; self._n:
+            <span class="k">raise</span> <span class="k">IndexError</span>(<span class="s">"index out of range"</span>)
+        <span class="k">return</span> self._block[index]
+
+    <span class="k">def</span> <span class="f">append</span>(self, value):
+        <span class="s">"""O(1) amortized — O(n) only on the rare resize."""</span>
+        <span class="k">if</span> self._n == self._capacity:
+            self._resize(<span class="n">2</span> * self._capacity)     <span class="c"># double it</span>
+        self._block[self._n] = value
+        self._n += <span class="n">1</span>
+
+    <span class="k">def</span> <span class="f">insert</span>(self, index, value):
+        <span class="s">"""O(n) — everything to the right shifts up one slot."""</span>
+        <span class="k">if</span> self._n == self._capacity:
+            self._resize(<span class="n">2</span> * self._capacity)
+        <span class="k">for</span> i <span class="k">in</span> <span class="k">range</span>(self._n, index, -<span class="n">1</span>):
+            self._block[i] = self._block[i - <span class="n">1</span>]
+        self._block[index] = value
+        self._n += <span class="n">1</span></code></pre>
+      </div>
+      <p class="caption">Run <code>python3 arrays.py</code> to watch the capacity double live: 1 → 2 → 4 → 8 → 16, with each resize marked.</p>
+    </section>
+
+    <!-- 08 -->
+    <section id="patterns">
+      <h2><span class="num">08</span>Core array patterns</h2>
+      <p>Most array problems are one of five shapes. Learn the shapes and the problems stop looking novel.</p>
+
+      <h3>Two pointers — O(n) time, O(1) space</h3>
+      <p>Two indices walk the array, usually inward from both ends or at different speeds. Replaces a nested loop.</p>
+      <div class="codeblock">
+        <div class="filename"><span>two_pointers</span><span>reverse · two-sum · dedupe</span></div>
+        <pre><code><span class="k">def</span> <span class="f">reverse_in_place</span>(arr):
+    left, right = <span class="n">0</span>, <span class="k">len</span>(arr) - <span class="n">1</span>
+    <span class="k">while</span> left &lt; right:
+        arr[left], arr[right] = arr[right], arr[left]
+        left += <span class="n">1</span>
+        right -= <span class="n">1</span>
+    <span class="k">return</span> arr
+
+
+<span class="k">def</span> <span class="f">two_sum_sorted</span>(arr, target):
+    <span class="s">"""O(n) on a sorted array — no hash map needed."""</span>
+    left, right = <span class="n">0</span>, <span class="k">len</span>(arr) - <span class="n">1</span>
+    <span class="k">while</span> left &lt; right:
+        total = arr[left] + arr[right]
+        <span class="k">if</span> total == target:
+            <span class="k">return</span> (left, right)
+        <span class="k">if</span> total &lt; target:
+            left += <span class="n">1</span>          <span class="c"># need more, move the small end up</span>
+        <span class="k">else</span>:
+            right -= <span class="n">1</span>         <span class="c"># need less, move the big end down</span>
+    <span class="k">return</span> <span class="k">None</span></code></pre>
+      </div>
+
+      <h3>Binary search — O(log n), sorted arrays only</h3>
+      <div class="codeblock">
+        <div class="filename"><span>binary_search</span><span>halve the range each step</span></div>
+        <pre><code><span class="k">def</span> <span class="f">binary_search</span>(arr, target):
+    left, right = <span class="n">0</span>, <span class="k">len</span>(arr) - <span class="n">1</span>
+    <span class="k">while</span> left &lt;= right:                  <span class="c"># &lt;= : a 1-element range is valid</span>
+        mid = left + (right - left) // <span class="n">2</span>
+        <span class="k">if</span> arr[mid] == target:
+            <span class="k">return</span> mid
+        <span class="k">if</span> arr[mid] &lt; target:
+            left = mid + <span class="n">1</span>               <span class="c"># target is in the right half</span>
+        <span class="k">else</span>:
+            right = mid - <span class="n">1</span>              <span class="c"># target is in the left half</span>
+    <span class="k">return</span> -<span class="n">1</span>
+
+<span class="c"># In production, use the stdlib: bisect.bisect_left(arr, target)</span></code></pre>
+      </div>
+      <div class="note warn">
+        <span class="label">Two bugs to expect</span>
+        <p>Using <code>&lt;</code> instead of <code>&lt;=</code> in the loop condition misses a target sitting in a one-element range. And forgetting the <code>± 1</code> when reassigning <code>left</code> or <code>right</code> gives you an infinite loop, not a wrong answer.</p>
+      </div>
+
+      <h3>Prefix sums — precompute O(n), then query O(1)</h3>
+      <div class="codeblock">
+        <div class="filename"><span>prefix_sums</span><span>answer any range sum instantly</span></div>
+        <pre><code><span class="k">def</span> <span class="f">prefix_sums</span>(arr):
+    out = [<span class="n">0</span>] * (<span class="k">len</span>(arr) + <span class="n">1</span>)      <span class="c"># out[0] = 0 removes every edge case</span>
+    <span class="k">for</span> i, value <span class="k">in</span> <span class="k">enumerate</span>(arr):
+        out[i + <span class="n">1</span>] = out[i] + value
+    <span class="k">return</span> out
+
+
+<span class="k">def</span> <span class="f">range_sum</span>(prefix, start, end):
+    <span class="s">"""Sum of arr[start:end] in O(1)."""</span>
+    <span class="k">return</span> prefix[end] - prefix[start]
+
+
+<span class="c"># [2, 4, 6, 8, 10] → prefix [0, 2, 6, 12, 20, 30]</span>
+<span class="c"># range_sum(prefix, 1, 4) == 18   (4 + 6 + 8)</span></code></pre>
+      </div>
+
+      <h3>Sliding window — O(n) instead of O(n·k)</h3>
+      <div class="codeblock">
+        <div class="filename"><span>sliding_window</span><span>reuse the previous computation</span></div>
+        <pre><code><span class="k">def</span> <span class="f">max_window_sum</span>(arr, k):
+    <span class="s">"""Largest sum of k consecutive items."""</span>
+    <span class="k">if</span> k &lt;= <span class="n">0</span> <span class="k">or</span> k &gt; <span class="k">len</span>(arr):
+        <span class="k">return</span> <span class="k">None</span>
+    window = <span class="k">sum</span>(arr[:k])                <span class="c"># first window, O(k)</span>
+    best = window
+    <span class="k">for</span> i <span class="k">in</span> <span class="k">range</span>(k, <span class="k">len</span>(arr)):
+        window += arr[i] - arr[i - k]      <span class="c"># add entering, drop leaving</span>
+        best = <span class="k">max</span>(best, window)
+    <span class="k">return</span> best</code></pre>
+      </div>
+
+      <h3>Kadane's algorithm — the classic one-pass DP</h3>
+      <div class="codeblock">
+        <div class="filename"><span>max_subarray_sum</span><span>largest sum of any contiguous slice</span></div>
+        <pre><code><span class="k">def</span> <span class="f">max_subarray_sum</span>(arr):
+    best = current = arr[<span class="n">0</span>]
+    <span class="k">for</span> value <span class="k">in</span> arr[<span class="n">1</span>:]:
+        <span class="c"># extend the running slice, or abandon it and start here</span>
+        current = <span class="k">max</span>(value, current + value)
+        best = <span class="k">max</span>(best, current)
+    <span class="k">return</span> best
+
+
+<span class="c"># [-2, 1, -3, 4, -1, 2, 1, -5, 4] → 6, from the slice [4, -1, 2, 1]</span></code></pre>
+      </div>
+    </section>
+
+    <!-- 09 -->
+    <section id="traps">
+      <h2><span class="num">09</span>Three traps</h2>
+
+      <h3>1. <code>* n</code> copies the reference, not the list</h3>
+      <div class="codeblock">
+        <div class="filename"><span>aliasing</span><span>the classic 2D-grid bug</span></div>
+        <pre><code>grid = [[<span class="n">0</span>] * <span class="n">3</span>] * <span class="n">3</span>        <span class="c"># BROKEN — three names for ONE row</span>
+grid[<span class="n">0</span>][<span class="n">0</span>] = <span class="n">99</span>
+<span class="c"># [[99, 0, 0], [99, 0, 0], [99, 0, 0]]</span>
+
+grid = [[<span class="n">0</span>] * <span class="n">3</span> <span class="k">for</span> _ <span class="k">in</span> <span class="k">range</span>(<span class="n">3</span>)]   <span class="c"># correct — a fresh row each time</span>
+grid[<span class="n">0</span>][<span class="n">0</span>] = <span class="n">99</span>
+<span class="c"># [[99, 0, 0], [0, 0, 0], [0, 0, 0]]</span></code></pre>
+      </div>
+      <p><code>[0] * 3</code> is fine — integers are immutable, so sharing them is harmless. <code>[row] * 3</code> is not, because a list is mutable and all three entries point at the same object.</p>
+
+      <h3>2. Mutating a list while iterating over it</h3>
+      <div class="codeblock">
+        <div class="filename"><span>mutation</span><span>the loop skips elements</span></div>
+        <pre><code>nums = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">2</span>, <span class="n">3</span>]
+<span class="k">for</span> n <span class="k">in</span> nums:
+    <span class="k">if</span> n == <span class="n">2</span>:
+        nums.remove(n)     <span class="c"># shifts everything left; the loop index does not</span>
+<span class="c"># [1, 2, 3] — one of the 2s survived</span>
+
+nums = [n <span class="k">for</span> n <span class="k">in</span> nums <span class="k">if</span> n != <span class="n">2</span>]   <span class="c"># build a new list instead</span></code></pre>
+      </div>
+
+      <h3>3. <code>insert(0, x)</code> in a loop is quietly O(n²)</h3>
+      <div class="codeblock">
+        <div class="filename"><span>wrong_end</span><span>use a deque, or append then reverse</span></div>
+        <pre><code><span class="k">from</span> collections <span class="k">import</span> deque
+
+result = []
+<span class="k">for</span> x <span class="k">in</span> data:
+    result.insert(<span class="n">0</span>, x)      <span class="c"># O(n) each time → O(n²) total</span>
+
+result = deque()
+<span class="k">for</span> x <span class="k">in</span> data:
+    result.appendleft(x)     <span class="c"># O(1) each time → O(n) total</span></code></pre>
+      </div>
+    </section>
+
+    <!-- 10 -->
+    <section id="drills">
+      <h2><span class="num">10</span>Drills</h2>
+      <p>Solve each one on an array only — no dictionaries, no sets — and state the time and space cost before you write a line.</p>
+      <div class="drills">
+        <div class="drill"><div><b>Move zeros to the end</b><span>Keep the order of the non-zero values. Two pointers, O(n) time, O(1) space.</span></div></div>
+        <div class="drill"><div><b>Rotate an array by k</b><span>Reverse the first k, reverse the rest, reverse the whole thing. Work out why that lands correctly.</span></div></div>
+        <div class="drill"><div><b>Merge two sorted arrays</b><span>One pass, no calling sort at the end.</span></div></div>
+        <div class="drill"><div><b>Find the missing number in 1…n</b><span>Sum formula, or XOR. Both are O(n) time and O(1) space.</span></div></div>
+        <div class="drill"><div><b>Product of every element except self</b><span>No division allowed. Two passes: prefix products, then suffix products.</span></div></div>
+        <div class="drill"><div><b>Best time to buy and sell a stock</b><span>Track the running minimum. This is Kadane's in disguise.</span></div></div>
+      </div>
+      <div class="note">
+        <span class="label">Next</span>
+        <p>Linked lists — the same sequence of values with the contiguity promise removed. Every cost in section 03 flips, and that comparison is the point of learning both.</p>
+      </div>
+    </section>
+
+  </article>
+
+  <footer>arrays.html · companion file arrays.py — run it with <code>python3 arrays.py</code></footer>
+
+</div>
